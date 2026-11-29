@@ -18,7 +18,6 @@ set -l gold '\033[38;5;220m'
 set -l rose '\033[38;5;167m'
 set -l lime '\033[38;5;149m'
 
-set -l separator (printf " %b•%b " $dim $reset)
 set -l optimal_limit 200000
 
 set -l input (cat | string collect)
@@ -130,42 +129,45 @@ set -l segment4 (printf '%b󰆼 %s/%s [%s%%]%b' \
     (math --scale=0 "$used_pct") \
     $reset)
 
-set -l rate_limits
-set -a rate_limits (__agent_statusline_rate_limit_segment 5h "$fields[6]" "$fields[7]" "+%H:%M")
-set -a rate_limits (__agent_statusline_rate_limit_segment 7d "$fields[8]" "$fields[9]" "+%d/%m")
-
-set -l line1
+set -lx AGENT_LABEL
 if test -n "$label"
     set -l label_color $amber
     test "$label" = personal; and set label_color $lime
-    set -a line1 (printf '%b%s%b' $label_color $label $reset)
+    set AGENT_LABEL (printf '%b%s%b' $label_color $label $reset)
 end
-set -a line1 $segment1 $segment2
-test -n "$segment3"; and set -a line1 $segment3
-test -n "$segment3b"; and set -a line1 $segment3b
-test -n "$segment3c"; and set -a line1 $segment3c
-test -n "$segment3d"; and set -a line1 $segment3d
-set -l line2 $segment4 $rate_limits
-
-set line1 (string join "$separator" $line1)
-set line2 (string join "$separator" $line2)
-set -l single "$line1$separator$line2"
-
-set -l stripped (string replace -ra '\e\][^\a\e]*(\e\\\\|\a)' '' -- "$single")
-set stripped (string replace -ra '\e\[[0-9;]*m' '' -- "$stripped")
-set -l wide_glyphs (string match -ar '[󰘬✻󰆼󰓅󰖟󰨞󰊤]' -- "$stripped" | count)
-set -l vis_len (math (string length -- "$stripped") + $wide_glyphs)
+set -lx AGENT_REPO $segment1
+set -lx AGENT_MODEL $segment2
+set -lx AGENT_EFFORT $segment3
+set -lx AGENT_PORTS $segment3b
+set -lx AGENT_EDITOR $segment3c
+set -lx AGENT_GITHUB $segment3d
+set -lx AGENT_CONTEXT $segment4
+set -lx AGENT_5H (__agent_statusline_rate_limit_segment 5h "$fields[6]" "$fields[7]" "+%H:%M")
+set -lx AGENT_7D (__agent_statusline_rate_limit_segment 7d "$fields[8]" "$fields[9]" "+%d/%m")
 
 set -l cols $COLUMNS
 test -z "$cols"; and set cols (stty size </dev/tty 2>/dev/null | awk '{print $2}')
 test -z "$cols"; and set cols (tput cols 2>/dev/null)
 string match -qr '^[0-9]+$' -- "$cols"; or set cols 0
 
-if test $vis_len -gt $cols
-    printf '%s\n%s' "$line1" "$line2"
-else
-    printf '%s' "$single"
+set -lx AGENT_WRAP
+set -l output (__agent_statusline_render "$input" "$cwd" | string collect)
+
+set -l stripped (string replace -ra '\e\][^\a\e]*(\e\\\\|\a)' '' -- "$output")
+set stripped (string replace -ra '\e\[[0-9;]*m' '' -- "$stripped")
+set -l wide_glyphs (string match -ar '[󰘬✻󰆼󰓅󰖟󰨞󰊤]' -- "$stripped" | count)
+if test (math (string length -- "$stripped") + $wide_glyphs) -gt $cols
+    set AGENT_WRAP 1
+    set output (__agent_statusline_render "$input" "$cwd" | string collect)
 end
+
+printf '%s' "$output"
+end
+
+function __agent_statusline_render -a input cwd
+    test -n "$cwd"; or set cwd $PWD
+    set -l rendered (printf '%s' $input | STARSHIP_SHELL= starship statusline claude-code --path "$cwd" | string collect)
+    string replace -r '^\n' '' -- $rendered
 end
 
 function __agent_statusline_usage_color -a pct
