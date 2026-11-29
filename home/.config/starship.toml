@@ -186,11 +186,11 @@ format = "\n"
 claude-code = """
 ${custom.agent_label}\
 ${custom.agent_repo}\
+${custom.agent_github}\
+${custom.agent_editor}\
+${custom.agent_ports}\
 ${custom.agent_model}\
 ${custom.agent_effort}\
-${custom.agent_ports}\
-${custom.agent_editor}\
-${custom.agent_github}\
 ${custom.agent_join}\
 ${custom.agent_wrap}\
 ${custom.agent_context}\
