@@ -182,6 +182,21 @@ shell = ["sh"]
 when = '[ -n "$AGENT_WRAP" ]'
 format = "\n"
 
+[claude_context]
+format = " [$gauge]($style)"
+
+[[claude_context.display]]
+threshold = 0
+style = "bold green"
+
+[[claude_context.display]]
+threshold = 50
+style = "bold yellow"
+
+[[claude_context.display]]
+threshold = 80
+style = "bold red"
+
 [profiles]
 claude-code = """
 ${custom.agent_label}\
@@ -194,6 +209,7 @@ ${custom.agent_effort}\
 ${custom.agent_join}\
 ${custom.agent_wrap}\
 ${custom.agent_context}\
+$claude_context\
 ${custom.agent_5h}\
 ${custom.agent_7d}\
 """

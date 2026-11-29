@@ -151,22 +151,22 @@ test -z "$cols"; and set cols (tput cols 2>/dev/null)
 string match -qr '^[0-9]+$' -- "$cols"; or set cols 0
 
 set -lx AGENT_WRAP
-set -l output (__agent_statusline_render "$input" "$cwd" | string collect)
+set -l output (__agent_statusline_render "$input" "$cwd" $used_pct | string collect)
 
 set -l stripped (string replace -ra '\e\][^\a\e]*(\e\\\\|\a)' '' -- "$output")
 set stripped (string replace -ra '\e\[[0-9;]*m' '' -- "$stripped")
 set -l wide_glyphs (string match -ar '[󰘬✻󰆼󰓅󰖟󰨞󰊤]' -- "$stripped" | count)
 if test (math (string length -- "$stripped") + $wide_glyphs) -gt $cols
     set AGENT_WRAP 1
-    set output (__agent_statusline_render "$input" "$cwd" | string collect)
+    set output (__agent_statusline_render "$input" "$cwd" $used_pct | string collect)
 end
 
 printf '%s' "$output"
 end
 
-function __agent_statusline_render -a input cwd
+function __agent_statusline_render -a input cwd used_pct
     test -n "$cwd"; or set cwd $PWD
-    set -l rendered (printf '%s' $input | STARSHIP_SHELL= starship statusline claude-code --path "$cwd" | string collect)
+    set -l rendered (printf '%s' $input | jq -c --argjson pct $used_pct '.context_window.used_percentage = ([$pct, 100] | min)' | STARSHIP_SHELL= starship statusline claude-code --path "$cwd" | string collect)
     string replace -r '^\n' '' -- $rendered
 end
 
