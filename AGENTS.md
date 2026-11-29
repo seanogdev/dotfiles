@@ -49,7 +49,7 @@ instead.
 
 ## Setup: Status Line
 
-The `agent-statusline` fish function (`home/.config/fish/functions/agent-statusline.fish`) makes the status line for Claude Code. It takes the harness name (`claude`) as its argument. It collects the data and colours each segment into an `AGENT_*` variable. The `claude-code` profile in `home/.config/starship.toml` sets the order, separators and line break through `custom.agent_*` modules, because the built-in `claude_*` modules cannot colour by model or measure context against 200k.
+The `agent-statusline` fish function (`home/.config/fish/functions/agent-statusline.fish`) makes the status line for Claude Code. It takes the harness name (`claude`) as its argument. It collects the data and colours each segment into an `AGENT_*` variable. The `claude-code` profile in `home/.config/starship.toml` sets the order, separators and line break through `custom.agent_*` modules. The model, effort and context gauge use the built-in `claude_model` and `claude_context` modules. The function rewrites the JSON first, so the gauge measures against 200k.
 
 - **Claude Code**: `~/.claude/settings.json` is not in this repo. Set `statusLine.command` to `/opt/homebrew/bin/fish -c 'agent-statusline claude'`.
 

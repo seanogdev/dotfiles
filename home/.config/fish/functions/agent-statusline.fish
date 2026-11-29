@@ -11,11 +11,7 @@ set -g red '\033[1;31m'
 
 set -l cyan '\033[1;36m'
 set -l magenta '\033[1;35m'
-set -l orange '\033[38;5;208m'
-set -l periwinkle '\033[38;5;111m'
 set -l blue '\033[38;5;75m'
-set -l gold '\033[38;5;220m'
-set -l rose '\033[38;5;167m'
 set -l lime '\033[38;5;149m'
 
 set -l optimal_limit 200000
@@ -33,13 +29,11 @@ switch $harness
                   else {} end;
             def text($value): (($value // "") | tostring) as $s | if $s == "" then "__AGENT_STATUSLINE_EMPTY__" else $s end;
             [
-                text(.model.display_name),
                 text(.workspace.current_dir),
                 ( (.context_window.current_usage.input_tokens // 0)
                 + (.context_window.current_usage.cache_creation_input_tokens // 0)
                 + (.context_window.current_usage.cache_read_input_tokens // 0) ),
                 (.context_window.context_window_size // 200000),
-                text(.effort.level),
                 text(window("five_hour"; "5h").used_percentage),
                 text(window("five_hour"; "5h").resets_at),
                 text(window("seven_day"; "7d").used_percentage),
@@ -52,11 +46,9 @@ end
 
 set fields (string replace -a __AGENT_STATUSLINE_EMPTY__ '' -- $fields)
 
-set -l model (string replace " (1M context)" " 1M" -- $fields[1])
-set -l cwd $fields[2]
-set -l tokens_used $fields[3]
-set -l context_size $fields[4]
-set -l effort $fields[5]
+set -l cwd $fields[1]
+set -l tokens_used $fields[2]
+set -l context_size $fields[3]
 
 set -l dir_name (basename "$cwd")
 set -l git_branch
@@ -64,35 +56,6 @@ test -n "$cwd"; and set git_branch (git -C "$cwd" --no-optional-locks branch --s
 set -l segment1 (printf '%b%s%b' $cyan $dir_name $reset)
 if test -n "$git_branch"
     set segment1 "$segment1"(printf ' %b󰘬 %s%b' $magenta $git_branch $reset)
-end
-
-set -l model_icon ✻
-set -l model_icon_color $orange
-set -l model_color $orange
-
-if string match -qi "*haiku*" "$model"
-    set model_color $periwinkle
-else if string match -qi "*sonnet*" "$model"
-    set model_color $blue
-else if string match -qi "*opus*" "$model"
-    set model_color $rose
-end
-set -l segment2 (printf '%b%s%b %b%s%b' $model_icon_color $model_icon $reset $model_color $model $reset)
-
-set -l segment3 ""
-if test -n "$effort" -a "$effort" != off
-    set -l effort_color
-    switch $effort
-        case minimal low
-            set effort_color $periwinkle
-        case medium
-            set effort_color $blue
-        case high xhigh max
-            set effort_color $gold
-        case '*'
-            set effort_color $rose
-    end
-    set segment3 (printf '%b󰓅 %s%b' $effort_color $effort $reset)
 end
 
 set -l segment3b ""
@@ -136,14 +99,12 @@ if test -n "$label"
     set AGENT_LABEL (printf '%b%s%b' $label_color $label $reset)
 end
 set -lx AGENT_REPO $segment1
-set -lx AGENT_MODEL $segment2
-set -lx AGENT_EFFORT $segment3
 set -lx AGENT_PORTS $segment3b
 set -lx AGENT_EDITOR $segment3c
 set -lx AGENT_GITHUB $segment3d
 set -lx AGENT_CONTEXT $segment4
-set -lx AGENT_5H (__agent_statusline_rate_limit_segment 5h "$fields[6]" "$fields[7]" "+%H:%M")
-set -lx AGENT_7D (__agent_statusline_rate_limit_segment 7d "$fields[8]" "$fields[9]" "+%d/%m")
+set -lx AGENT_5H (__agent_statusline_rate_limit_segment 5h "$fields[4]" "$fields[5]" "+%H:%M")
+set -lx AGENT_7D (__agent_statusline_rate_limit_segment 7d "$fields[6]" "$fields[7]" "+%d/%m")
 
 set -l cols $COLUMNS
 test -z "$cols"; and set cols (stty size </dev/tty 2>/dev/null | awk '{print $2}')
@@ -166,7 +127,10 @@ end
 
 function __agent_statusline_render -a input cwd used_pct
     test -n "$cwd"; or set cwd $PWD
-    set -l rendered (printf '%s' $input | jq -c --argjson pct $used_pct '.context_window.used_percentage = ([$pct, 100] | min)' | STARSHIP_SHELL= starship statusline claude-code --path "$cwd" | string collect)
+    set -l rendered (printf '%s' $input | jq -c --argjson pct $used_pct '
+        .context_window.used_percentage = ([$pct, 100] | min)
+        | if .model.display_name then .model.display_name |= sub(" [(]1M context[)]"; " 1M") else . end
+        | if .effort.level == "off" then del(.effort) else . end' | STARSHIP_SHELL= starship statusline claude-code --path "$cwd" | string collect)
     string replace -r '^\n' '' -- $rendered
 end
 

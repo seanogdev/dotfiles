@@ -116,20 +116,6 @@ command = 'printf %s "$AGENT_REPO"'
 format = '$output'
 unsafe_no_escape = true
 
-[custom.agent_model]
-shell = ["sh"]
-when = true
-command = 'printf %s "$AGENT_MODEL"'
-format = '([ • ](fg:242)$output)'
-unsafe_no_escape = true
-
-[custom.agent_effort]
-shell = ["sh"]
-when = true
-command = 'printf %s "$AGENT_EFFORT"'
-format = '([ • ](fg:242)$output)'
-unsafe_no_escape = true
-
 [custom.agent_ports]
 shell = ["sh"]
 when = true
@@ -182,6 +168,11 @@ shell = ["sh"]
 when = '[ -n "$AGENT_WRAP" ]'
 format = "\n"
 
+[claude_model]
+format = "[ • ](fg:242)[$symbol$model]($style)([ • ](fg:242)[󰓅 $effort]($style))"
+symbol = "✻ "
+style = "fg:208"
+
 [claude_context]
 format = " [$gauge]($style)"
 
@@ -204,8 +195,7 @@ ${custom.agent_repo}\
 ${custom.agent_github}\
 ${custom.agent_editor}\
 ${custom.agent_ports}\
-${custom.agent_model}\
-${custom.agent_effort}\
+$claude_model\
 ${custom.agent_join}\
 ${custom.agent_wrap}\
 ${custom.agent_context}\
