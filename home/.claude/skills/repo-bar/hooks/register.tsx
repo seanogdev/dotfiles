@@ -8,6 +8,7 @@ type Api = Parameters<Hook<'session.start'>>[0]
 const repo = atom({ plugin: 'repo-bar', key: 'repo' } as const, null)
 const ports = atom({ plugin: 'repo-bar', key: 'ports' } as const, [])
 const changes = atom({ plugin: 'repo-bar', key: 'changes' } as const, [])
+const isShipping = atom({ plugin: 'repo-bar', key: 'isShipping' } as const, false)
 const pr = atom({ plugin: 'repo-bar', key: 'pr' } as const, null, { shape: 'pr-2' })
 
 const PANE = 'session'
@@ -208,6 +209,21 @@ async function readChanges($: Api, root: string): Promise<Change[]> {
   return diff.files ? toChanges(diff.files, status.changes ?? []) : []
 }
 
+async function isShipWatching($: Api, root: string) {
+  const watching = await $.process.run(['pgrep', '-f', 'ship\\.ts watch'])
+  const pids = watching.stdout.split('\n').filter(Boolean).join(',')
+  if (!pids) return false
+  const cwds = await $.process.run(['lsof', '-a', '-d', 'cwd', '-p', pids, '-Fpn'])
+  return parseCwds(cwds.stdout, root).size > 0
+}
+
+async function settleShipping($: Api) {
+  if (!(await read($, isShipping))) return
+  const current = await read($, repo)
+  const isWatching = current ? await isShipWatching($, current.root) : false
+  if (!isWatching) await update($, isShipping, () => false)
+}
+
 async function refresh($: Api) {
   const current = await readRepo($)
   const [found, edited, open] = current
@@ -254,15 +270,22 @@ export const register: Register = on => {
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
     await refresh($)
+    await settleShipping($)
     return result
+  })
+
+  on('command.run', { command: 'ship' }, async ($, e, next) => {
+    await update($, isShipping, () => true)
+    return next(e)
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Link, Text } = $.ui.resolve(e)
-    const [current, listening, edited, open, colour, name] = await Promise.all([
+    const [current, listening, edited, shipping, open, colour, name] = await Promise.all([
       read($, repo),
       read($, ports),
       read($, changes),
+      read($, isShipping),
       read($, pr),
       $.env.get('SESSION_COLOUR'),
       $.env.get('SESSION_LABEL'),
@@ -375,9 +398,15 @@ export const register: Register = on => {
         <Box flexDirection="column" borderStyle="round" borderColor="magenta" paddingX={1}>
           <Text bold color="magenta">Skills</Text>
           <Box columnGap={2} flexWrap="wrap">
-            {actions(current, open).map(action => (
-              <Button key={action.key} label={action.label} onPress={() => void $.command.run({ command: action.command, args: '' })} />
-            ))}
+            {actions(current, open).map(action =>
+              action.key === 'ship' && shipping ? (
+                <Text key="shipping" dimColor>
+                  󰑮 Shipping…
+                </Text>
+              ) : (
+                <Button key={action.key} label={action.label} onPress={() => void $.command.run({ command: action.command, args: '' })} />
+              ),
+            )}
           </Box>
         </Box>
       </Box>

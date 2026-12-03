@@ -19,6 +19,6 @@ export type Pr = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'repo-bar': { repo: Repo | null; ports: number[]; changes: Change[]; pr: Shaped<Pr | null> }
+    'repo-bar': { repo: Repo | null; ports: number[]; changes: Change[]; isShipping: boolean; pr: Shaped<Pr | null> }
   }
 }

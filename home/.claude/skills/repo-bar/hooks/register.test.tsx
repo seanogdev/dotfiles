@@ -11,7 +11,7 @@ const PANE = {
 } as const
 const worktree = { root: '/r/.claude/worktrees/x', branch: 'x', isWorktree: true, github: 'https://github.com/o/r' }
 
-const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], changes: [], pr: null }
+const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], changes: [], isShipping: false, pr: null }
 const noEnv = () => ({ value: undefined })
 const seed = (values: Record<string, unknown>) => (_: unknown, e: { key: string }) => ({
   value: { value: { ...DEFAULTS, ...values }[e.key], version: 1 },
@@ -295,4 +295,25 @@ test('the engine diff and status become changes', () => {
     'D gone.ts +0',
     'U both.ts +1',
   ])
+})
+
+test('while shipping the Ship button gives way to a label', async ($, on) => {
+  on('env.get', noEnv)
+  on('state.get', seed({ repo: worktree, isShipping: true }))
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Button', key: 'ship' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Shipping/ })).toBeDefined()
+  expect(await ui.find({ type: 'Button', key: 'worktree-cleanup' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('running /ship marks the session as shipping', async ($, on) => {
+  const writes: unknown[] = []
+  on('state.get', seed({}))
+  on('state.set', (_, e) => (writes.push([e.key, e.value]), { value: { version: 2 } }))
+  on('command.run', () => ({ text: '' }))
+
+  await $.command.run({ command: 'ship', args: '' })
+  expect(writes).toContainEqual(['isShipping', true])
 })
