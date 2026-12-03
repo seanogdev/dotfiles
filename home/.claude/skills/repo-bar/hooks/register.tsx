@@ -15,6 +15,7 @@ const WINDOWS: Record<string, { label: string; format: string }> = {
 }
 const IGNORED_COMMANDS = /^(agent-browser|Google Chrome for Testing)/
 const MAX_PORTS = 3
+const BADGE_BACKGROUND = '#d8e0ff'
 
 export const githubUrl = (remote: string) => {
   const slug = /github\.com[:/](.+?)(?:\.git)?\/?$/.exec(remote.trim())?.[1]
@@ -22,6 +23,9 @@ export const githubUrl = (remote: string) => {
 }
 
 export const vscodeUrl = (root: string) => `vscode://file${root.replaceAll(' ', '%20')}`
+
+export const parseColour = (value: string | undefined) =>
+  /^#[0-9a-f]{6}$/i.test(value?.trim() ?? '') ? value!.trim().toLowerCase() : undefined
 
 export const usageColour = (percent: number) => (percent < 50 ? 'green' : percent < 80 ? 'yellow' : 'red')
 
@@ -129,8 +133,16 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
-    const [modes, current, open, used] = await Promise.all([next(e), read($, repo), read($, ports), read($, limits)])
-    if (!current && used.length === 0) return modes
+    const [modes, current, open, used, colour, label] = await Promise.all([
+      next(e),
+      read($, repo),
+      read($, ports),
+      read($, limits),
+      $.env.get('SESSION_COLOUR'),
+      $.env.get('SESSION_LABEL'),
+    ])
+    const badge = parseColour(colour) && label?.trim()
+    if (!current && used.length === 0 && !badge) return modes
 
     const { Box, Link, Text } = $.ui.resolve(e)
     return (
@@ -155,6 +167,9 @@ export const register: Register = on => {
           ))}
         </Box>
         {modes}
+        {badge && (
+          <Text bold color={parseColour(colour)} backgroundColor={BADGE_BACKGROUND}>{` ${label!.trim()} `}</Text>
+        )}
       </Box>
     )
   })

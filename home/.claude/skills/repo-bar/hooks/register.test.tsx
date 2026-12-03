@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { githubUrl, orderPorts, parseCwds, parseListeners, usageColour, vscodeUrl } from './register'
+import { githubUrl, orderPorts, parseColour, parseCwds, parseListeners, usageColour, vscodeUrl } from './register'
 
 const BAND = { plugin: 'repo-bar', surface: 'terminal', component: 'AbovePrompt' } as const
 const MODES = { plugin: 'repo-bar', surface: 'terminal', component: 'SessionMode' } as const
@@ -15,18 +15,38 @@ const band = {
 }
 const worktree = { root: '/r/.claude/worktrees/x', branch: 'x', isWorktree: true, github: 'https://github.com/o/r' }
 
+const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], limits: [] }
 const seed = (values: Record<string, unknown>) => (_: unknown, e: { key: string }) => ({
-  value: e.key in values ? { value: values[e.key], version: 1 } : undefined,
+  value: { value: { ...DEFAULTS, ...values }[e.key], version: 1 },
 })
 
 test('the links, ports and limits sit at the right of the footer', async ($, on) => {
   on('state.get', seed({ repo: worktree, ports: [5173], limits: [{ label: '5h', percent: 38, resets: '21:10' }] }))
+  on('env.get', () => ({ value: undefined }))
   const ui = await $.ui.mount({ ...MODES, props: { modes: [] } })
 
   expect(await ui.find({ type: 'Link', text: /code/ })).toBeDefined()
   expect((await ui.find({ type: 'Link', text: /GitHub/ }))?.props.href).toBe('https://github.com/o/r')
   expect((await ui.find({ type: 'Link', text: /:5173/ }))?.props.href).toBe('http://localhost:5173')
   expect(await ui.find({ type: 'Text', text: /38%/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('the SESSION_LABEL badge sits beside the session modes', async ($, on) => {
+  on('env.get', (_, e) => ({ value: e.name === 'SESSION_LABEL' ? 'Work' : '#1E2A5E' }))
+  on('state.get', seed({}))
+  const ui = await $.ui.mount({ ...MODES, props: { modes: [] } })
+
+  expect((await ui.find({ type: 'Text', text: / Work / }))?.props).toMatchObject({ color: '#1e2a5e', bold: true })
+  await ui.unmount()
+})
+
+test('with no SESSION_LABEL there is no badge', async ($, on) => {
+  on('env.get', (_, e) => ({ value: e.name === 'SESSION_LABEL' ? undefined : '#1e2a5e' }))
+  on('state.get', seed({ repo: worktree }))
+  const ui = await $.ui.mount({ ...MODES, props: { modes: [] } })
+
+  expect(await ui.find({ type: 'Text', text: /Work/ })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -70,5 +90,8 @@ test('links and colours', () => {
   expect(githubUrl('git@github.com:Teamwork/app.git')).toBe('https://github.com/Teamwork/app')
   expect(githubUrl('https://gitlab.com/o/r')).toBeNull()
   expect(vscodeUrl('/a b')).toBe('vscode://file/a%20b')
+  expect(parseColour('#1E2A5E')).toBe('#1e2a5e')
+  expect(parseColour('indigo')).toBeUndefined()
+  expect(parseColour('#123')).toBeUndefined()
   expect([usageColour(10), usageColour(60), usageColour(90)]).toEqual(['green', 'yellow', 'red'])
 })
