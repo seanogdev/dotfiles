@@ -64,12 +64,12 @@ export const githubUrl = (remote: string) => {
   return slug ? `https://github.com/${slug}` : null
 }
 
-export const difftool = (change: Change) =>
+const difftool = (change: Change) =>
   change.status === '?'
     ? ['git', 'difftool', '--no-prompt', '--no-index', '--', '/dev/null', change.path]
     : ['git', 'difftool', '--no-prompt', 'HEAD', '--', change.path]
 
-export const vscodeUrl = (root: string) => `vscode://file${root.replaceAll(' ', '%20')}`
+const vscodeUrl = (root: string) => `vscode://file${root.replaceAll(' ', '%20')}`
 
 export const parseListeners = (output: string) => {
   const listeners: { pid: string; port: number }[] = []
@@ -142,7 +142,7 @@ export const parsePr = (output: string): Pr | null => {
   }
 }
 
-export const label = (value: string) => value.charAt(0) + value.slice(1).toLowerCase().replaceAll('_', ' ')
+const label = (value: string) => value.charAt(0) + value.slice(1).toLowerCase().replaceAll('_', ' ')
 
 export const stateColour = (state: string) => STATE_COLOURS[state] ?? 'white'
 

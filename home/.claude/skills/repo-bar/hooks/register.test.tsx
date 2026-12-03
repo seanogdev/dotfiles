@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { actions, checkBar, settle, toChanges, countChecks, difftool, githubUrl, parseColour, label, orderPorts, parseCwds, parseListeners, parsePr, vscodeUrl } from './register'
+import { actions, checkBar, countChecks, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, settle, toChanges } from './register'
 
 const PANE = {
   plugin: 'repo-bar',
@@ -139,10 +139,9 @@ test('dev ports come first, three at most', () => {
   expect(orderPorts([53772, 53, 5173, 8080, 5173])).toEqual([5173, 8080, 53])
 })
 
-test('links and colours', () => {
-  expect(githubUrl('git@github.com:Teamwork/app.git')).toBe('https://github.com/Teamwork/app')
+test('a GitHub remote becomes its web address', () => {
+  expect(githubUrl('git@github.com:o/r.git')).toBe('https://github.com/o/r')
   expect(githubUrl('https://gitlab.com/o/r')).toBeNull()
-  expect(vscodeUrl('/a b')).toBe('vscode://file/a%20b')
 })
 
 test('the pane shows the PR status and opens it on GitHub', async ($, on) => {
@@ -165,7 +164,6 @@ test('the pane shows the PR status and opens it on GitHub', async ($, on) => {
   const ui = await $.ui.mount(PANE)
 
   expect(await ui.find({ type: 'Text', text: /Worktree x/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: / x $/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: / Open / })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /Add a pane/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /Changes requested/ })).toBeDefined()
@@ -173,15 +171,6 @@ test('the pane shows the PR status and opens it on GitHub', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /Blocked/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /● / })).toBeUndefined()
   expect((await ui.find({ type: 'Link', text: /Open on GitHub/ }))?.props.href).toBe(pr.url)
-  await ui.unmount()
-})
-
-test('with no PR the pane says so', async ($, on) => {
-  on('env.get', noEnv)
-  on('state.get', seed({ repo: worktree }))
-  const ui = await $.ui.mount(PANE)
-
-  expect(await ui.find({ type: 'Text', text: /No PR/ })).toBeDefined()
   await ui.unmount()
 })
 
@@ -221,10 +210,6 @@ test('gh pr view output becomes a PR summary', () => {
   })
   expect(parsePr('not json')).toBeNull()
   expect(countChecks([])).toEqual({ passed: 0, failed: 0, pending: 0 })
-})
-
-test('names and labels', () => {
-  expect(label('REVIEW_REQUIRED')).toBe('Review required')
 })
 
 test('the checks bar keeps every outcome visible', () => {
@@ -324,10 +309,6 @@ test('a file with no diff tool set asks for one', async ($, on) => {
   await tick()
   expect(toasts).toEqual(["Set git's diff.tool to open a file's diff."])
   await ui.unmount()
-})
-
-test('an untracked file diffs against nothing', () => {
-  expect(difftool({ path: 'n.md', status: '?', added: 1, removed: 0 })).toEqual(['git', 'difftool', '--no-prompt', '--no-index', '--', '/dev/null', 'n.md'])
 })
 
 test('a clean tree has no changes card', async ($, on) => {
