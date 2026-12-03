@@ -40,6 +40,7 @@ const MERGES: Record<string, { text: string; colour: string }> = {
 }
 const IGNORED_COMMANDS = /^(claude|agent-browser|Google Chrome|Chromium|chrome-headless-shell)/i
 const MAX_PORTS = 3
+const DIFFTOOL_MS = 600_000
 
 export const parseColour = (value: string | undefined) =>
   /^#[0-9a-f]{6}$/i.test(value?.trim() ?? '') ? value!.trim().toLowerCase() : undefined
@@ -56,6 +57,11 @@ export const githubUrl = (remote: string) => {
   const slug = /github\.com[:/](.+?)(?:\.git)?\/?$/.exec(remote.trim())?.[1]
   return slug ? `https://github.com/${slug}` : null
 }
+
+export const difftool = (change: Change) =>
+  change.status === '?'
+    ? ['git', 'difftool', '--no-prompt', '--no-index', '--', '/dev/null', change.path]
+    : ['git', 'difftool', '--no-prompt', 'HEAD', '--', change.path]
 
 export const vscodeUrl = (root: string) => `vscode://file${root.replaceAll(' ', '%20')}`
 
@@ -209,6 +215,12 @@ async function readChanges($: Api, root: string): Promise<Change[]> {
   return diff.files ? toChanges(diff.files, status.changes ?? []) : []
 }
 
+async function openDiff($: Api, root: string, change: Change) {
+  const tool = await $.process.run(['git', 'config', 'diff.tool'], { cwd: root })
+  if (!tool.stdout.trim()) return $.ui.toast("Set git's diff.tool to open a file's diff.")
+  await $.process.run(difftool(change), { cwd: root, timeoutMs: DIFFTOOL_MS }).catch(() => undefined)
+}
+
 async function isShipWatching($: Api, root: string) {
   const watching = await $.process.run(['pgrep', '-f', 'ship\\.ts watch'])
   const pids = watching.stdout.split('\n').filter(Boolean).join(',')
@@ -342,7 +354,9 @@ export const register: Register = on => {
               <Box key={change.path} gap={1}>
                 <Text bold color={statusColour(change.status)}>{change.status}</Text>
                 <Box flexGrow={1} flexShrink={1}>
-                  <Text wrap="truncate-start">{change.path}</Text>
+                  <Button key={`diff:${change.path}`} label={change.path} onPress={() => void openDiff($, current.root, change)}>
+                    <Text wrap="truncate-start">{change.path}</Text>
+                  </Button>
                 </Box>
                 {change.added > 0 && <Text color="green">{`+${change.added}`}</Text>}
                 {change.removed > 0 && <Text color="red">{`−${change.removed}`}</Text>}

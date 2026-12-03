@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { actions, checkBar, toChanges, compareUrl, countChecks, githubUrl, parseColour, label, orderPorts, parseCwds, parseListeners, parsePr, vscodeUrl } from './register'
+import { actions, checkBar, toChanges, compareUrl, countChecks, difftool, githubUrl, parseColour, label, orderPorts, parseCwds, parseListeners, parsePr, vscodeUrl } from './register'
 
 const PANE = {
   plugin: 'repo-bar',
@@ -263,6 +263,40 @@ test('the change totals open the diff panel', async ($, on) => {
   await ui.press({ key: 'open-diff' })
   expect(commands).toEqual(['diff'])
   await ui.unmount()
+})
+
+test('a file opens its diff in the configured diff tool', async ($, on) => {
+  on('env.get', noEnv)
+  on('state.get', seed({ repo: worktree, changes: [{ path: 'src/a.ts', status: 'M', added: 1, removed: 0 }] }))
+  const runs: { argv: readonly string[]; cwd?: string }[] = []
+  on('process.run', (_, e) => {
+    runs.push({ argv: e.argv, cwd: e.init?.cwd })
+    return { value: { exitCode: 0, stdout: e.argv[1] === 'config' ? 'vscode\n' : '', stderr: '' } }
+  })
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'diff:src/a.ts' })
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(runs.at(-1)).toEqual({ argv: ['git', 'difftool', '--no-prompt', 'HEAD', '--', 'src/a.ts'], cwd: worktree.root })
+  await ui.unmount()
+})
+
+test('a file with no diff tool set asks for one', async ($, on) => {
+  on('env.get', noEnv)
+  on('state.get', seed({ repo: worktree, changes: [{ path: 'src/a.ts', status: 'M', added: 1, removed: 0 }] }))
+  const toasts: string[] = []
+  on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: '' } }))
+  on('ui.toast', (_, e) => (toasts.push(e.text), { value: undefined }))
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'diff:src/a.ts' })
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(toasts).toEqual(["Set git's diff.tool to open a file's diff."])
+  await ui.unmount()
+})
+
+test('an untracked file diffs against nothing', () => {
+  expect(difftool({ path: 'n.md', status: '?', added: 1, removed: 0 })).toEqual(['git', 'difftool', '--no-prompt', '--no-index', '--', '/dev/null', 'n.md'])
 })
 
 test('a clean tree has no changes card', async ($, on) => {
