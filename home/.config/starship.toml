@@ -102,72 +102,13 @@ style = "bold yellow"
 detect_files = ['pnpm-lock.yaml']
 symbol = 'pnpm '
 
-[custom.agent_repo]
-shell = ["sh"]
-when = true
-command = 'printf %s "$AGENT_REPO"'
-format = '$output'
-unsafe_no_escape = true
-
-[custom.agent_ports]
-shell = ["sh"]
-when = true
-command = 'printf %s "$AGENT_PORTS"'
-format = '([ • ](fg:242)$output)'
-unsafe_no_escape = true
-
-[custom.agent_editor]
-shell = ["sh"]
-when = true
-command = 'printf %s "$AGENT_EDITOR"'
-format = '([ • ](fg:242)$output)'
-unsafe_no_escape = true
-
-[custom.agent_github]
-shell = ["sh"]
-when = true
-command = 'printf %s "$AGENT_GITHUB"'
-format = '([ • ](fg:242)$output)'
-unsafe_no_escape = true
-
-[custom.agent_context]
-shell = ["sh"]
-when = true
-command = 'printf %s "$AGENT_CONTEXT"'
-format = '$output'
-unsafe_no_escape = true
-
-[custom.agent_5h]
-shell = ["sh"]
-when = true
-command = 'printf %s "$AGENT_5H"'
-format = '([ • ](fg:242)$output)'
-unsafe_no_escape = true
-
-[custom.agent_7d]
-shell = ["sh"]
-when = true
-command = 'printf %s "$AGENT_7D"'
-format = '([ • ](fg:242)$output)'
-unsafe_no_escape = true
-
-[custom.agent_join]
-shell = ["sh"]
-when = '[ -z "$AGENT_WRAP" ]'
-format = '[ • ](fg:242)'
-
-[custom.agent_wrap]
-shell = ["sh"]
-when = '[ -n "$AGENT_WRAP" ]'
-format = "\n"
-
 [claude_model]
-format = "[ • ](fg:242)[$symbol$model]($style)([ • ](fg:242)[󰓅 $effort]($style))"
+format = "[• ](fg:242)[$symbol$model]($style)([ • ](fg:242)[󰓅 $effort]($style))"
 symbol = "✻ "
 style = "fg:208"
 
 [claude_context]
-format = " [$gauge]($style)"
+format = "[ • ](fg:242)[$gauge $percentage]($style)"
 
 [[claude_context.display]]
 threshold = 0
@@ -183,15 +124,8 @@ style = "bold red"
 
 [profiles]
 claude-code = """
-${custom.agent_repo}\
-${custom.agent_github}\
-${custom.agent_editor}\
-${custom.agent_ports}\
+$directory\
+$git_branch\
 $claude_model\
-${custom.agent_join}\
-${custom.agent_wrap}\
-${custom.agent_context}\
 $claude_context\
-${custom.agent_5h}\
-${custom.agent_7d}\
 """

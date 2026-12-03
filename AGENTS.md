@@ -49,9 +49,9 @@ instead.
 
 ## Setup: Status Line
 
-The `agent-statusline` fish function (`home/.config/fish/functions/agent-statusline.fish`) makes the status line for Claude Code. It takes the harness name (`claude`) as its argument. It collects the data and colours each segment into an `AGENT_*` variable. The `claude-code` profile in `home/.config/starship.toml` sets the order, separators and line break through `custom.agent_*` modules. The model, effort and context gauge use the built-in `claude_model` and `claude_context` modules. The function rewrites the JSON first, so the gauge measures against 200k.
+Claude Code runs starship's `claude-code` profile (`home/.config/starship.toml`) directly, with only built-in modules: `directory`, `git_branch`, `claude_model` and `claude_context`. Starship takes the directory from the folder Claude Code runs the command in, not from the status line JSON. The editor and GitHub links, dev-server ports and rate limits are in the `repo-bar` mod (`home/.claude/skills/repo-bar`): starship has no rate-limit module, and the mod can draw links and buttons in a row of their own.
 
-- **Claude Code**: `~/.claude/settings.json` is not in this repo. Set `statusLine.command` to `/opt/homebrew/bin/fish -c 'agent-statusline claude'`.
+- **Claude Code**: `~/.claude/settings.json` is not in this repo. Set `statusLine.command` to `STARSHIP_SHELL= /opt/homebrew/bin/starship statusline claude-code`.
 
 ## Maintenance
 
