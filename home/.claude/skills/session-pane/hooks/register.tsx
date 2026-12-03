@@ -5,11 +5,11 @@ import type { Change, ChangeStatus, Checks, Pr, Repo, SkillRun } from '../types'
 
 type Api = Parameters<Hook<'session.start'>>[0]
 
-const repo = atom({ plugin: 'repo-bar', key: 'repo' } as const, null)
-const ports = atom({ plugin: 'repo-bar', key: 'ports' } as const, [])
-const changes = atom({ plugin: 'repo-bar', key: 'changes' } as const, [])
-const skills = atom({ plugin: 'repo-bar', key: 'skills' } as const, {})
-const pr = atom({ plugin: 'repo-bar', key: 'pr' } as const, null, { shape: 'pr-2' })
+const repo = atom({ plugin: 'session-pane', key: 'repo' } as const, null)
+const ports = atom({ plugin: 'session-pane', key: 'ports' } as const, [])
+const changes = atom({ plugin: 'session-pane', key: 'changes' } as const, [])
+const skills = atom({ plugin: 'session-pane', key: 'skills' } as const, {})
+const pr = atom({ plugin: 'session-pane', key: 'pr' } as const, null, { shape: 'pr-2' })
 
 const PANE = 'session'
 const REFRESH_MS = 60_000

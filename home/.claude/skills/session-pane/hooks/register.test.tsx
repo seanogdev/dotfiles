@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { actions, cardWidth, checkBar, countChecks, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, settle, toChanges } from './register'
 
 const PANE = {
-  plugin: 'repo-bar',
+  plugin: 'session-pane',
   surface: 'terminal',
   component: 'Pane',
   requestId: 'session',
