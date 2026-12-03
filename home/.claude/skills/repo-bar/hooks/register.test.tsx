@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { actions, checkBar, countChecks, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, settle, toChanges } from './register'
+import { actions, cardWidth, checkBar, countChecks, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, settle, toChanges } from './register'
 
 const PANE = {
   plugin: 'repo-bar',
@@ -109,6 +109,13 @@ test('the skills shown follow the worktree and the PR', () => {
   expect(keys({ ...worktree, isWorktree: false })).toEqual(['ship'])
   expect(keys(worktree, 'OPEN')).toEqual(['ship', 'address-pr', 'resolve-conflicts', 'worktree-cleanup'])
   expect(keys(worktree, 'MERGED')).toEqual(['ship', 'worktree-cleanup'])
+})
+
+test('the cards sit side by side as the pane widens', () => {
+  expect(cardWidth(40, 3)).toBe(40)
+  expect(cardWidth(80, 3)).toBe(39)
+  expect(cardWidth(120, 3)).toBe(38)
+  expect(cardWidth(200, 2)).toBe(99)
 })
 
 test('only a six-digit hex colour counts', () => {

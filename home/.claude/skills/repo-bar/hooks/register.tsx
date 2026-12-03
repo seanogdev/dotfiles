@@ -62,6 +62,13 @@ const SKILLS = [
   },
 ] as const
 const DIFFTOOL_MS = 600_000
+const CARD_MIN = 36
+const CARD_GAP = 2
+
+export const cardWidth = (bodyColumns: number, cards: number) => {
+  const across = Math.max(1, Math.min(cards, Math.floor((bodyColumns + CARD_GAP) / (CARD_MIN + CARD_GAP))))
+  return Math.floor((bodyColumns - CARD_GAP * (across - 1)) / across)
+}
 
 export const parseColour = (value: string | undefined) =>
   /^#[0-9a-f]{6}$/i.test(value?.trim() ?? '') ? value!.trim().toLowerCase() : undefined
@@ -353,100 +360,103 @@ export const register: Register = on => {
 
     const review = open && REVIEWS[open.review]
     const merge = open && MERGES[open.merge]
+    const width = cardWidth(e.props.bodyColumns, edited.length > 0 ? 3 : 2)
 
     return (
       <Box flexDirection="column" rowGap={1}>
         {session}
-        <Box flexDirection="column" borderStyle="round" borderColor={open ? stateColour(open.state) : 'cyan'} paddingX={1}>
-          {current.isWorktree && <Text color="magenta">{`󰙅 Worktree ${current.root.split('/').at(-1)}`}</Text>}
-          {open ? (
-            <Box flexDirection="column">
-              <Box gap={1}>
-                <Text bold color="black" backgroundColor={stateColour(open.state)}>{` ${label(open.state)} `}</Text>
-                <Text bold>{`#${open.number}`}</Text>
-              </Box>
-              <Text>{open.title}</Text>
-              {review && <Text color={review.colour}>{review.text}</Text>}
-              {checkBar(open.checks).length > 0 && (
-                <Box flexDirection="column" marginTop={1}>
-                  <Box>
-                    {checkBar(open.checks).map(part => (
-                      <Text key={part.colour} color={part.colour}>
-                        {'━'.repeat(part.cells)}
-                      </Text>
+        <Box flexWrap="wrap" columnGap={CARD_GAP} rowGap={1}>
+          <Box width={width} flexDirection="column" borderStyle="round" borderColor={open ? stateColour(open.state) : 'cyan'} paddingX={1}>
+            {current.isWorktree && <Text color="magenta">{`󰙅 Worktree ${current.root.split('/').at(-1)}`}</Text>}
+            {open ? (
+              <Box flexDirection="column">
+                <Box gap={1}>
+                  <Text bold color="black" backgroundColor={stateColour(open.state)}>{` ${label(open.state)} `}</Text>
+                  <Text bold>{`#${open.number}`}</Text>
+                </Box>
+                <Text>{open.title}</Text>
+                {review && <Text color={review.colour}>{review.text}</Text>}
+                {checkBar(open.checks).length > 0 && (
+                  <Box flexDirection="column" marginTop={1}>
+                    <Box>
+                      {checkBar(open.checks).map(part => (
+                        <Text key={part.colour} color={part.colour}>
+                          {'━'.repeat(part.cells)}
+                        </Text>
+                      ))}
+                    </Box>
+                    <Box gap={2}>
+                      <Text color="green">{`✓ ${open.checks.passed}`}</Text>
+                      {open.checks.failed > 0 && <Text color="red">{`✗ ${open.checks.failed}`}</Text>}
+                      {open.checks.pending > 0 && <Text color="yellow">{`● ${open.checks.pending}`}</Text>}
+                    </Box>
+                    {open.failing.slice(0, MAX_FAILING).map(name => (
+                      <Text key={name} color="red" dimColor>{`  ✗ ${name}`}</Text>
                     ))}
                   </Box>
-                  <Box gap={2}>
-                    <Text color="green">{`✓ ${open.checks.passed}`}</Text>
-                    {open.checks.failed > 0 && <Text color="red">{`✗ ${open.checks.failed}`}</Text>}
-                    {open.checks.pending > 0 && <Text color="yellow">{`● ${open.checks.pending}`}</Text>}
-                  </Box>
-                  {open.failing.slice(0, MAX_FAILING).map(name => (
-                    <Text key={name} color="red" dimColor>{`  ✗ ${name}`}</Text>
-                  ))}
+                )}
+                <Box gap={2} marginTop={1}>
+                  <Text color="green">{`+${open.additions}`}</Text>
+                  <Text color="red">{`−${open.deletions}`}</Text>
+                  <Text dimColor>{`${open.files} files`}</Text>
+                  {open.comments > 0 && <Text dimColor>{`󰍪 ${open.comments}`}</Text>}
                 </Box>
-              )}
-              <Box gap={2} marginTop={1}>
-                <Text color="green">{`+${open.additions}`}</Text>
-                <Text color="red">{`−${open.deletions}`}</Text>
-                <Text dimColor>{`${open.files} files`}</Text>
-                {open.comments > 0 && <Text dimColor>{`󰍪 ${open.comments}`}</Text>}
+                {merge && <Text color={merge.colour}>{`⇄ ${merge.text}`}</Text>}
               </Box>
-              {merge && <Text color={merge.colour}>{`⇄ ${merge.text}`}</Text>}
-            </Box>
-          ) : (
-            <Text dimColor>No PR for this branch.</Text>
-          )}
-          {listening.length > 0 && (
-            <Box flexDirection="column" marginTop={1}>
-              <Text color="green">󰖟 Dev servers</Text>
-              {listening.map(port => (
-                <Link key={String(port)} href={`http://localhost:${port}`} label={`  localhost:${port}`} />
-              ))}
-            </Box>
-          )}
-          <Box flexDirection="column" marginTop={1}>
-            {open && <Link href={open.url} label="󰊤 Open PR on GitHub ↗" />}
-            <Link href={vscodeUrl(current.root)} label="󰨞 Open in VS Code" />
-            {current.github && <Link href={current.github} label="󰊤 View repo on GitHub" />}
-          </Box>
-        </Box>
-        {edited.length > 0 && (
-          <Box flexDirection="column" borderStyle="round" borderColor="yellow" paddingX={1}>
-            <Box gap={2}>
-              <Text bold color="yellow">{`󰊢 ${edited.length} uncommitted`}</Text>
-              <Button key="open-diff" onPress={() => void $.command.run({ command: 'diff', args: '' })}>
-                <Text color="green">{`+${edited.reduce((sum, change) => sum + change.added, 0)}`}</Text>{' '}
-                <Text color="red">{`−${edited.reduce((sum, change) => sum + change.removed, 0)}`}</Text>
-              </Button>
-            </Box>
-            {edited.slice(0, MAX_CHANGES).map(change => (
-              <Box key={change.path} gap={1}>
-                <Text bold color={statusColour(change.status)}>{change.status}</Text>
-                <Box flexGrow={1} flexShrink={1}>
-                  <Button key={`diff:${change.path}`} label={change.path} onPress={() => void openDiff($, current.root, change)}>
-                    <Text wrap="truncate-start">{change.path}</Text>
-                  </Button>
-                </Box>
-                {change.added > 0 && <Text color="green">{`+${change.added}`}</Text>}
-                {change.removed > 0 && <Text color="red">{`−${change.removed}`}</Text>}
-              </Box>
-            ))}
-            {edited.length > MAX_CHANGES && <Text dimColor>{`+${edited.length - MAX_CHANGES} more`}</Text>}
-          </Box>
-        )}
-        <Box flexDirection="column" borderStyle="round" borderColor="magenta" paddingX={1}>
-          <Text bold color="magenta">Skills</Text>
-          <Box columnGap={2} flexWrap="wrap">
-            {actions(current, open).map(action =>
-              runs[action.command] ? (
-                <Text key={action.command} dimColor>
-                  {action.busy}
-                </Text>
-              ) : (
-                <Button key={action.command} label={action.label} onPress={() => void runSkill($, action.command)} />
-              ),
+            ) : (
+              <Text dimColor>No PR for this branch.</Text>
             )}
+            {listening.length > 0 && (
+              <Box flexDirection="column" marginTop={1}>
+                <Text color="green">󰖟 Dev servers</Text>
+                {listening.map(port => (
+                  <Link key={String(port)} href={`http://localhost:${port}`} label={`  localhost:${port}`} />
+                ))}
+              </Box>
+            )}
+            <Box flexDirection="column" marginTop={1}>
+              {open && <Link href={open.url} label="󰊤 Open PR on GitHub ↗" />}
+              <Link href={vscodeUrl(current.root)} label="󰨞 Open in VS Code" />
+              {current.github && <Link href={current.github} label="󰊤 View repo on GitHub" />}
+            </Box>
+          </Box>
+          {edited.length > 0 && (
+            <Box width={width} flexDirection="column" borderStyle="round" borderColor="yellow" paddingX={1}>
+              <Box gap={2}>
+                <Text bold color="yellow">{`󰊢 ${edited.length} uncommitted`}</Text>
+                <Button key="open-diff" onPress={() => void $.command.run({ command: 'diff', args: '' })}>
+                  <Text color="green">{`+${edited.reduce((sum, change) => sum + change.added, 0)}`}</Text>{' '}
+                  <Text color="red">{`−${edited.reduce((sum, change) => sum + change.removed, 0)}`}</Text>
+                </Button>
+              </Box>
+              {edited.slice(0, MAX_CHANGES).map(change => (
+                <Box key={change.path} gap={1}>
+                  <Text bold color={statusColour(change.status)}>{change.status}</Text>
+                  <Box flexGrow={1} flexShrink={1}>
+                    <Button key={`diff:${change.path}`} label={change.path} onPress={() => void openDiff($, current.root, change)}>
+                      <Text wrap="truncate-start">{change.path}</Text>
+                    </Button>
+                  </Box>
+                  {change.added > 0 && <Text color="green">{`+${change.added}`}</Text>}
+                  {change.removed > 0 && <Text color="red">{`−${change.removed}`}</Text>}
+                </Box>
+              ))}
+              {edited.length > MAX_CHANGES && <Text dimColor>{`+${edited.length - MAX_CHANGES} more`}</Text>}
+            </Box>
+          )}
+          <Box width={width} flexDirection="column" borderStyle="round" borderColor="magenta" paddingX={1}>
+            <Text bold color="magenta">Skills</Text>
+            <Box columnGap={2} flexWrap="wrap">
+              {actions(current, open).map(action =>
+                runs[action.command] ? (
+                  <Text key={action.command} dimColor>
+                    {action.busy}
+                  </Text>
+                ) : (
+                  <Button key={action.command} label={action.label} onPress={() => void runSkill($, action.command)} />
+                ),
+              )}
+            </Box>
           </Box>
         </Box>
       </Box>
