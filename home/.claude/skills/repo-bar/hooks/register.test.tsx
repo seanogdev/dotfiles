@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { actions, checkBar, parseChanges, compareUrl, countChecks, githubUrl, parseColour, label, orderPorts, parseCwds, parseListeners, parsePr, vscodeUrl } from './register'
+import { actions, checkBar, toChanges, compareUrl, countChecks, githubUrl, parseColour, label, orderPorts, parseCwds, parseListeners, parsePr, vscodeUrl } from './register'
 
 const PANE = {
   plugin: 'repo-bar',
@@ -274,15 +274,25 @@ test('a clean tree has no changes card', async ($, on) => {
   await ui.unmount()
 })
 
-test('git status and numstat become changes', () => {
-  const porcelain = [' M a.ts', 'A  b.ts', '?? new.md', 'R  old.ts -> c.ts', ' D gone.ts'].join('\n')
-  const numstat = ['3\t1\ta.ts', '5\t0\tb.ts', '1\t1\t{old.ts => c.ts}', '0\t4\tgone.ts', '-\t-\timg.png'].join('\n')
-  expect(parseChanges(porcelain, numstat)).toEqual([
-    { path: 'a.ts', status: 'M', added: 3, removed: 1 },
-    { path: 'b.ts', status: 'A', added: 5, removed: 0 },
-    { path: 'new.md', status: '?', added: 0, removed: 0 },
-    { path: 'c.ts', status: 'R', added: 1, removed: 1 },
-    { path: 'gone.ts', status: 'D', added: 0, removed: 4 },
+test('the engine diff and status become changes', () => {
+  const file = (path: string, extra: object = {}) => ({ path, renamedFrom: null, added: 1, removed: 2, isBinary: false, isUntracked: false, ...extra })
+  const files = [
+    file('a b.ts'),
+    file('src/new.ts', { renamedFrom: 'src/old.ts' }),
+    file('notes.md', { isUntracked: true, added: 4, removed: 0 }),
+    file('gone.ts', { added: 0 }),
+    file('both.ts'),
+  ]
+  const states = [
+    { path: 'a b.ts', state: 'modified' },
+    { path: 'gone.ts', state: 'deleted' },
+    { path: 'both.ts', state: 'conflict' },
+  ] as const
+  expect(toChanges(files, states).map(change => `${change.status} ${change.path} +${change.added}`)).toEqual([
+    'M a b.ts +1',
+    'R src/new.ts +1',
+    '? notes.md +4',
+    'D gone.ts +0',
+    'U both.ts +1',
   ])
-  expect(parseChanges('', '')).toEqual([])
 })

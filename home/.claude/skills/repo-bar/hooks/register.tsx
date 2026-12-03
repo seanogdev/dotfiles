@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { Hook, Register } from 'claude-code'
+import type { Hook, Register, VcsChange, VcsDiffFile } from 'claude-code'
 
 import type { Change, Checks, Pr, Repo } from '../types'
 
@@ -19,7 +19,8 @@ const PASSED = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED'])
 
 const MAX_FAILING = 3
 const MAX_CHANGES = 6
-const STATUS_COLOURS: Record<string, string> = { M: 'yellow', A: 'green', '?': 'green', D: 'red', R: 'cyan' }
+const STATUS_COLOURS: Record<string, string> = { M: 'yellow', A: 'green', '?': 'green', D: 'red', R: 'cyan', U: 'red' }
+const STATE_LETTERS: Record<VcsChange['state'], string> = { modified: 'M', added: 'A', deleted: 'D', untracked: '?', conflict: 'U' }
 const LABEL_TEXT = '#d8e0ff'
 const BAR_WIDTH = 24
 const STATE_COLOURS: Record<string, string> = { OPEN: 'green', DRAFT: 'gray', MERGED: 'magenta', CLOSED: 'red' }
@@ -148,22 +149,14 @@ export const checkBar = (checks: Checks, width = BAR_WIDTH) => {
 export const compareUrl = (current: Repo) =>
   current.github && current.branch ? `${current.github}/compare/${encodeURIComponent(current.branch)}?expand=1` : null
 
-export const parseChanges = (porcelain: string, numstat: string): Change[] => {
-  const counts = new Map<string, { added: number; removed: number }>()
-  for (const line of numstat.split('\n').filter(Boolean)) {
-    const [added = '', removed = '', ...rest] = line.split('\t')
-    const path = rest.join('\t').replace(/^.*\{.* => (.*)\}(.*)$/, '$1$2').replace(/^.* => /, '')
-    counts.set(path, { added: Number(added) || 0, removed: Number(removed) || 0 })
-  }
-  return porcelain
-    .split('\n')
-    .filter(line => line.length > 3)
-    .map(line => {
-      const code = line.slice(0, 2)
-      const path = line.slice(3).replace(/^.* -> /, '')
-      const status = code === '??' ? '?' : (code.trim()[0] ?? 'M')
-      return { path, status, ...(counts.get(path) ?? { added: 0, removed: 0 }) }
-    })
+export const toChanges = (files: readonly VcsDiffFile[], states: readonly VcsChange[]): Change[] => {
+  const byPath = new Map(states.map(change => [change.path, change.state]))
+  return files.map(file => ({
+    path: file.path,
+    status: file.isUntracked ? '?' : file.renamedFrom ? 'R' : STATE_LETTERS[byPath.get(file.path) ?? 'modified'],
+    added: file.added,
+    removed: file.removed,
+  }))
 }
 
 export const statusColour = (status: string) => STATUS_COLOURS[status] ?? 'white'
@@ -208,11 +201,11 @@ async function readPr($: Api, current: Repo): Promise<Pr | null> {
 }
 
 async function readChanges($: Api, root: string): Promise<Change[]> {
-  const [status, numstat] = await Promise.all([
-    $.process.run(['git', '--no-optional-locks', 'status', '--porcelain=v1', '-uall'], { cwd: root }),
-    $.process.run(['git', '--no-optional-locks', 'diff', '--numstat', 'HEAD'], { cwd: root }),
+  const [diff, status] = await Promise.all([
+    $.vcs.diff({ path: root, vcs: 'git', base: 'head', isStatOnly: true }),
+    $.vcs.status({ path: root }),
   ])
-  return status.exitCode === 0 ? parseChanges(status.stdout, numstat.exitCode === 0 ? numstat.stdout : '') : []
+  return diff.files ? toChanges(diff.files, status.changes ?? []) : []
 }
 
 async function refresh($: Api) {
