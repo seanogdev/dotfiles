@@ -49,9 +49,9 @@ instead.
 
 ## Setup: Status Line
 
-Claude Code runs starship's `claude-code` profile (`home/.config/starship.toml`) directly, with only built-in modules: `directory`, `git_branch`, `claude_model` and `claude_context`. Starship takes the directory from the folder Claude Code runs the command in, not from the status line JSON. The status line holds only context. The editor and GitHub links, dev-server ports, PR and subscription usage are in the session pane of the `repo-bar` mod (`home/.claude/skills/repo-bar`): starship has no rate-limit module, and a pane stays in view as the transcript scrolls.
+`agent-statusline` (`home/.config/fish/functions/agent-statusline.fish`) reads Claude Code's status line JSON, works out the directory and branch, token use against the auto-compact window and the 5h and 7d rate limits, and hands them to starship's `claude-code` profile (`home/.config/starship.toml`) through `AGENT_*` variables that `custom.agent_*` modules print. Starship has no module for those. The line breaks before the context when it would be wider than the terminal. The editor and GitHub links, dev-server ports and PR status are in the session pane of the `repo-bar` mod (`home/.claude/skills/repo-bar`), not the status line.
 
-- **Claude Code**: `~/.claude/settings.json` is not in this repo. Set `statusLine.command` to `STARSHIP_SHELL= /opt/homebrew/bin/starship statusline claude-code`.
+- **Claude Code**: `~/.claude/settings.json` is not in this repo. Set `statusLine.command` to `/opt/homebrew/bin/fish -lc "agent-statusline claude"`.
 
 ## Maintenance
 
