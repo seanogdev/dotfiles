@@ -233,7 +233,7 @@ export const register: Register = on => {
     ])
     const badge = parseColour(colour)
     const session = badge && name?.trim() && (
-      <Box width="100%" justifyContent="center" paddingY={1} backgroundColor={badge}>
+      <Box width="100%" justifyContent="center" backgroundColor={badge}>
         <Text bold size="title" color={LABEL_TEXT} backgroundColor={badge}>
           {name.trim().toUpperCase()}
         </Text>
