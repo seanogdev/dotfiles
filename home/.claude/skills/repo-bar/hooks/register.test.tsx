@@ -27,15 +27,33 @@ const seed = (values: Record<string, unknown>) => (_: unknown, e: { key: string 
   value: { value: { ...DEFAULTS, ...values }[e.key], version: 1 },
 })
 
-test('the links, ports and limits sit at the right of the footer', async ($, on) => {
+test('the pane holds the links, ports and subscription usage', async ($, on) => {
   on('state.get', seed({ repo: worktree, ports: [5173], limits: [{ label: '5h', percent: 38, resets: '21:10' }] }))
-  on('env.get', () => ({ value: undefined }))
-  const ui = await $.ui.mount({ ...MODES, props: { modes: [] } })
+  const ui = await $.ui.mount(PANE)
 
   expect(await ui.find({ type: 'Link', text: /code/ })).toBeDefined()
   expect((await ui.find({ type: 'Link', text: /GitHub/ }))?.props.href).toBe('https://github.com/o/r')
   expect((await ui.find({ type: 'Link', text: /:5173/ }))?.props.href).toBe('http://localhost:5173')
   expect(await ui.find({ type: 'Text', text: /38%/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /resets 21:10/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('outside a repo the pane still shows subscription usage', async ($, on) => {
+  on('state.get', seed({ limits: [{ label: '7d', percent: 90, resets: '' }] }))
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Text', text: /Not in a git repository/ })).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: /90%/ }))?.props.color).toBe('red')
+  await ui.unmount()
+})
+
+test('the footer holds only the session label', async ($, on) => {
+  on('env.get', (_, e) => ({ value: e.name === 'SESSION_LABEL' ? 'Work' : '#1E2A5E' }))
+  on('state.get', seed({ repo: worktree, ports: [5173] }))
+  const ui = await $.ui.mount({ ...MODES, props: { modes: [] } })
+
+  expect(await ui.find({ type: 'Link' })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -50,7 +68,6 @@ test('the SESSION_LABEL badge sits beside the session modes', async ($, on) => {
 
 test('with no SESSION_LABEL there is no badge', async ($, on) => {
   on('env.get', (_, e) => ({ value: e.name === 'SESSION_LABEL' ? undefined : '#1e2a5e' }))
-  on('state.get', seed({ repo: worktree }))
   const ui = await $.ui.mount({ ...MODES, props: { modes: [] } })
 
   expect(await ui.find({ type: 'Text', text: /Work/ })).toBeUndefined()

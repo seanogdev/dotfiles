@@ -197,43 +197,15 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
-    const [modes, current, open, used, colour, label] = await Promise.all([
-      next(e),
-      read($, repo),
-      read($, ports),
-      read($, limits),
-      $.env.get('SESSION_COLOUR'),
-      $.env.get('SESSION_LABEL'),
-    ])
-    const badge = parseColour(colour) && label?.trim()
-    if (!current && used.length === 0 && !badge) return modes
+    const [modes, colour, name] = await Promise.all([next(e), $.env.get('SESSION_COLOUR'), $.env.get('SESSION_LABEL')])
+    const badge = parseColour(colour)
+    if (!badge || !name?.trim()) return modes
 
-    const { Box, Link, Text } = $.ui.resolve(e)
+    const { Box, Text } = $.ui.resolve(e)
     return (
       <Box gap={2}>
-        <Box gap={2}>
-          {current && <Link href={vscodeUrl(current.root)} label="󰨞 code" />}
-          {current?.github && <Link href={current.github} label="󰊤 GitHub" />}
-          {open.length > 0 && (
-            <Box gap={1}>
-              <Text color="green">󰖟</Text>
-              {open.map(port => (
-                <Link key={String(port)} href={`http://localhost:${port}`} label={`:${port}`} />
-              ))}
-            </Box>
-          )}
-          {used.map(limit => (
-            <Box key={limit.label} gap={1}>
-              <Text dimColor>{limit.label}</Text>
-              <Text bold color={usageColour(limit.percent)}>{`${limit.percent}%`}</Text>
-              {limit.resets && <Text dimColor>{limit.resets}</Text>}
-            </Box>
-          ))}
-        </Box>
         {modes}
-        {badge && (
-          <Text bold color={parseColour(colour)} backgroundColor={BADGE_BACKGROUND}>{` ${label!.trim()} `}</Text>
-        )}
+        <Text bold color={badge} backgroundColor={BADGE_BACKGROUND}>{` ${name.trim()} `}</Text>
       </Box>
     )
   })
@@ -254,9 +226,27 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Link, Text } = $.ui.resolve(e)
-    const [current, open] = await Promise.all([read($, repo), read($, pr)])
+    const [current, open, listening, used] = await Promise.all([read($, repo), read($, pr), read($, ports), read($, limits)])
 
-    if (!current) return <Text dimColor>Not in a git repository.</Text>
+    const usage = used.length > 0 && (
+      <Box flexDirection="column">
+        {used.map(limit => (
+          <Box key={limit.label} gap={1}>
+            <Text dimColor>{limit.label}</Text>
+            <Text bold color={usageColour(limit.percent)}>{`${limit.percent}%`}</Text>
+            {limit.resets && <Text dimColor>{`resets ${limit.resets}`}</Text>}
+          </Box>
+        ))}
+      </Box>
+    )
+
+    if (!current)
+      return (
+        <Box flexDirection="column" gap={1}>
+          <Text dimColor>Not in a git repository.</Text>
+          {usage}
+        </Box>
+      )
 
     return (
       <Box flexDirection="column" gap={1}>
@@ -264,6 +254,18 @@ export const register: Register = on => {
           <Text bold>{repoName(current)}</Text>
           <Text color="cyan">{` ${current.branch || 'detached'}`}</Text>
           {current.isWorktree && <Text dimColor>{`󰙅 ${current.root.split('/').at(-1)}`}</Text>}
+          <Box gap={2}>
+            <Link href={vscodeUrl(current.root)} label="󰨞 code" />
+            {current.github && <Link href={current.github} label="󰊤 GitHub" />}
+          </Box>
+          {listening.length > 0 && (
+            <Box gap={1}>
+              <Text color="green">󰖟</Text>
+              {listening.map(port => (
+                <Link key={String(port)} href={`http://localhost:${port}`} label={`:${port}`} />
+              ))}
+            </Box>
+          )}
         </Box>
         {open ? (
           <Box flexDirection="column">
@@ -280,6 +282,7 @@ export const register: Register = on => {
         ) : (
           <Text dimColor>No PR for this branch.</Text>
         )}
+        {usage}
         <Button key="refresh" label="Refresh" onPress={() => void refresh($)} />
       </Box>
     )
