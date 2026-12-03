@@ -1,1 +1,1 @@
-{ "name": "repo-bar", "version": "0.1.0", "description": "A row above the prompt with the repo's VS Code and GitHub links, its dev-server ports, the rate limits, and a button that removes the worktree the session is in.", "types": "./types/index.d.ts" }
+{ "name": "repo-bar", "version": "0.1.0", "description": "The repo's VS Code and GitHub links, dev-server ports and rate limits at the right of the footer, and a button above the prompt that removes the worktree the session is in.", "types": "./types/index.d.ts" }

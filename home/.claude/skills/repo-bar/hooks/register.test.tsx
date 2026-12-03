@@ -3,6 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { githubUrl, orderPorts, parseCwds, parseListeners, usageColour, vscodeUrl } from './register'
 
 const BAND = { plugin: 'repo-bar', surface: 'terminal', component: 'AbovePrompt' } as const
+const MODES = { plugin: 'repo-bar', surface: 'terminal', component: 'SessionMode' } as const
 const band = {
   hasSurvey: false,
   isCollapsed: false,
@@ -18,23 +19,30 @@ const seed = (values: Record<string, unknown>) => (_: unknown, e: { key: string 
   value: e.key in values ? { value: values[e.key], version: 1 } : undefined,
 })
 
-test('a worktree session shows the links, ports, limits and the remove button', async ($, on) => {
+test('the links, ports and limits sit at the right of the footer', async ($, on) => {
   on('state.get', seed({ repo: worktree, ports: [5173], limits: [{ label: '5h', percent: 38, resets: '21:10' }] }))
-  const prompts: string[] = []
-  on('prompt.submit', (_, e) => (prompts.push(e.text), { drop: 'test' }))
-  const ui = await $.ui.mount({ ...BAND, props: band })
+  const ui = await $.ui.mount({ ...MODES, props: { modes: [] } })
 
   expect(await ui.find({ type: 'Link', text: /code/ })).toBeDefined()
   expect((await ui.find({ type: 'Link', text: /GitHub/ }))?.props.href).toBe('https://github.com/o/r')
   expect((await ui.find({ type: 'Link', text: /:5173/ }))?.props.href).toBe('http://localhost:5173')
   expect(await ui.find({ type: 'Text', text: /38%/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a worktree session gets a remove button above the prompt', async ($, on) => {
+  on('state.get', seed({ repo: worktree }))
+  const prompts: string[] = []
+  on('prompt.submit', (_, e) => (prompts.push(e.text), { drop: 'test' }))
+  const ui = await $.ui.mount({ ...BAND, props: band })
+
   await ui.press({ key: 'remove-worktree' })
   expect(prompts).toEqual(['Remove the worktree'])
   await ui.unmount()
 })
 
 test('the main checkout has no remove button', async ($, on) => {
-  on('state.get', seed({ repo: { ...worktree, isWorktree: false }, ports: [], limits: [] }))
+  on('state.get', seed({ repo: { ...worktree, isWorktree: false } }))
   const ui = await $.ui.mount({ ...BAND, props: band })
 
   expect(await ui.find({ type: 'Button' })).toBeUndefined()

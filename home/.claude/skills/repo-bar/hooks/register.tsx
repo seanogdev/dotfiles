@@ -128,38 +128,48 @@ export const register: Register = on => {
     return next(e)
   })
 
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const [current, open, used] = await Promise.all([read($, repo), read($, ports), read($, limits)])
-    if (e.props.hasSurvey || (!current && used.length === 0)) return next(e)
+  on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
+    const [modes, current, open, used] = await Promise.all([next(e), read($, repo), read($, ports), read($, limits)])
+    if (!current && used.length === 0) return modes
 
-    const { Box, Button, Link, Text } = $.ui.resolve(e)
+    const { Box, Link, Text } = $.ui.resolve(e)
     return (
       <Box gap={2}>
-        {current && <Link href={vscodeUrl(current.root)} label="󰨞 code" />}
-        {current?.github && <Link href={current.github} label="󰊤 GitHub" />}
-        {open.length > 0 && (
-          <Box gap={1}>
-            <Text color="green">󰖟</Text>
-            {open.map(port => (
-              <Link key={String(port)} href={`http://localhost:${port}`} label={`:${port}`} />
-            ))}
-          </Box>
-        )}
-        {used.map(limit => (
-          <Box key={limit.label} gap={1}>
-            <Text dimColor>{limit.label}</Text>
-            <Text bold color={usageColour(limit.percent)}>{`${limit.percent}%`}</Text>
-            {limit.resets && <Text dimColor>{limit.resets}</Text>}
-          </Box>
-        ))}
-        {current?.isWorktree && (
-          <Button
-            key="remove-worktree"
-            label={e.props.isWorking ? 'Remove worktree after this turn' : 'Remove worktree'}
-            onPress={() => void $.prompt.submit({ text: 'Remove the worktree' })}
-          />
-        )}
+        <Box gap={2}>
+          {current && <Link href={vscodeUrl(current.root)} label="󰨞 code" />}
+          {current?.github && <Link href={current.github} label="󰊤 GitHub" />}
+          {open.length > 0 && (
+            <Box gap={1}>
+              <Text color="green">󰖟</Text>
+              {open.map(port => (
+                <Link key={String(port)} href={`http://localhost:${port}`} label={`:${port}`} />
+              ))}
+            </Box>
+          )}
+          {used.map(limit => (
+            <Box key={limit.label} gap={1}>
+              <Text dimColor>{limit.label}</Text>
+              <Text bold color={usageColour(limit.percent)}>{`${limit.percent}%`}</Text>
+              {limit.resets && <Text dimColor>{limit.resets}</Text>}
+            </Box>
+          ))}
+        </Box>
+        {modes}
       </Box>
+    )
+  })
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const current = await read($, repo)
+    if (e.props.hasSurvey || !current?.isWorktree) return next(e)
+
+    const { Button } = $.ui.resolve(e)
+    return (
+      <Button
+        key="remove-worktree"
+        label={e.props.isWorking ? 'Remove worktree after this turn' : 'Remove worktree'}
+        onPress={() => void $.prompt.submit({ text: 'Remove the worktree' })}
+      />
     )
   })
 }
