@@ -5,6 +5,10 @@
 [user]
 	email = 1761115+seanogdev@users.noreply.github.com
 	name = "Sean O'Grady"
+[diff]
+	tool = vscode
+[difftool "vscode"]
+	cmd = code --wait --diff \"$LOCAL\" \"$REMOTE\"
 [pager]
 	branch = false
 [pull]
