@@ -14,8 +14,6 @@ set -l magenta '\033[1;35m'
 set -l blue '\033[38;5;75m'
 set -l lime '\033[38;5;149m'
 
-set -l optimal_limit 200000
-
 set -l input (cat | string collect)
 set -l fields
 
@@ -37,7 +35,8 @@ switch $harness
                 text(window("five_hour"; "5h").used_percentage),
                 text(window("five_hour"; "5h").resets_at),
                 text(window("seven_day"; "7d").used_percentage),
-                text(window("seven_day"; "7d").resets_at)
+                text(window("seven_day"; "7d").resets_at),
+                text(.model.id)
             ] | @tsv' | string split \t)
     case '*'
         echo "agent-statusline: unknown harness '$harness'" >&2
@@ -84,11 +83,15 @@ end
 
 test -z "$tokens_used"; and set tokens_used 0
 test -z "$context_size"; and set context_size 200000
-set -l used_pct (math --scale=2 "($tokens_used / $optimal_limit) * 100")
+set -l settings_file (set -q CLAUDE_CONFIG_DIR; and echo $CLAUDE_CONFIG_DIR; or echo ~/.claude)/settings.json
+set -l model_id (string replace -r '\[.*\]$' '' -- $fields[8])
+set -l compact_limit (jq -r --arg m "$model_id" '.modelSettings[$m].autoCompactWindow // empty' $settings_file 2>/dev/null)
+string match -qr '^[0-9]+$' -- "$compact_limit"; or set compact_limit $context_size
+set -l used_pct (math --scale=2 "($tokens_used / $compact_limit) * 100")
 set -l segment4 (printf '%b󰆼 %s/%s [%s%%]%b' \
     (__agent_statusline_usage_color $used_pct) \
     (__agent_statusline_format_count $tokens_used 1) \
-    (__agent_statusline_format_count $context_size 0) \
+    (__agent_statusline_format_count $compact_limit 0) \
     (math --scale=0 "$used_pct") \
     $reset)
 
