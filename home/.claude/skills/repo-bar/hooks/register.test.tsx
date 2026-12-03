@@ -170,7 +170,7 @@ test('the pane shows the PR status and opens it on GitHub', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /✗ lint/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /Blocked/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /● / })).toBeUndefined()
-  expect((await ui.find({ type: 'Link', text: /Open on GitHub/ }))?.props.href).toBe(pr.url)
+  expect((await ui.find({ type: 'Link', text: /Open PR on GitHub/ }))?.props.href).toBe(pr.url)
   await ui.unmount()
 })
 
