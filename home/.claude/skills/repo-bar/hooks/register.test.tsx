@@ -89,12 +89,45 @@ test('a skill button runs its command once while it is queued', async ($, on) =>
   await ui.unmount()
 })
 
-test('a skill that never started is no longer queued once its run ends', async ($, on) => {
+test('a skill started from its button stays running while its turn runs', async ($, on) => {
   const state = store({ repo: worktree })
   on('env.get', noEnv)
   on('state.get', state.get)
   on('state.set', state.set)
   on('command.run', () => ({ text: '' }))
+  on('session.info', () => ({ value: { state: { status: 'busy' } } }))
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'ship' })
+  await tick()
+  expect(state.held.get('skills')?.value).toEqual({ ship: 'running' })
+  await ui.unmount()
+})
+
+test('a skill whose run ended with the session idle is settled at once', async ($, on) => {
+  const state = store({ repo: worktree })
+  on('env.get', noEnv)
+  on('state.get', state.get)
+  on('state.set', state.set)
+  on('command.run', () => ({ text: '' }))
+  on('session.info', () => ({ value: { state: { status: 'idle' } } }))
+  on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: '' } }))
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'ship' })
+  await tick()
+  expect(state.held.get('skills')?.value).toEqual({})
+  await ui.unmount()
+})
+
+test('a skill the engine refused is no longer queued', async ($, on) => {
+  const state = store({ repo: worktree })
+  on('env.get', noEnv)
+  on('state.get', state.get)
+  on('state.set', state.set)
+  on('command.run', () => {
+    throw new Error('refused')
+  })
   const ui = await $.ui.mount(PANE)
 
   await ui.press({ key: 'worktree-cleanup' })

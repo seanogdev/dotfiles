@@ -267,11 +267,16 @@ async function runSkill($: Api, command: string) {
   let isFree = false
   await update($, skills, runs => ((isFree = !runs[command]), isFree ? mark(runs, command, 'queued') : runs))
   if (!isFree) return
-  await $.command.run({ command, args: '' }).catch(() => undefined)
+  const isRun = await $.command.run({ command, args: '' }).then(
+    () => true,
+    () => false,
+  )
   await update($, skills, runs => {
     const { [command]: run, ...rest } = runs
-    return run === 'queued' ? rest : runs
+    if (run !== 'queued') return runs
+    return isRun ? mark(runs, command, 'running') : rest
   })
+  if (isRun && (await $.session.info()).state?.status !== 'busy') await settleSkills($)
 }
 
 async function refresh($: Api) {
