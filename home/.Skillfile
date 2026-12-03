@@ -20,6 +20,7 @@ seanogdev/skills skills/approve-prs
 seanogdev/skills skills/code-deep
 seanogdev/skills skills/git-cleanup
 seanogdev/skills skills/resolve-conflicts
+seanogdev/skills skills/ship
 seanogdev/skills skills/to-markdown
 seanogdev/skills skills/ultra-implement
 vercel-labs/agent-browser skills/agent-browser
