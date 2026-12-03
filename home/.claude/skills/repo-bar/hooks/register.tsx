@@ -55,10 +55,10 @@ const SKILLS = [
     isShown: (_: Repo, open: Pr | null) => !!open && open.state !== 'MERGED' && open.state !== 'CLOSED',
   },
   {
-    command: 'worktree-cleanup',
-    label: '󰆴 Clean up worktree',
-    busy: '󰆴 Cleaning up worktree…',
-    isShown: (current: Repo) => current.isWorktree,
+    command: 'git-cleanup',
+    label: '󰆴 Clean up branch',
+    busy: '󰆴 Cleaning up branch…',
+    isShown: (current: Repo) => current.isWorktree || (!!current.branch && !current.isDefault),
   },
 ] as const
 const DIFFTOOL_MS = 600_000
@@ -196,14 +196,15 @@ async function readRepo($: Api): Promise<Repo | null> {
   const root = await git('rev-parse', '--show-toplevel')
   if (!root) return null
 
-  const [gitDir, commonDir, branch, remote] = await Promise.all([
+  const [gitDir, commonDir, branch, remote, head] = await Promise.all([
     git('rev-parse', '--absolute-git-dir'),
     git('rev-parse', '--path-format=absolute', '--git-common-dir'),
     git('branch', '--show-current'),
     git('remote', 'get-url', 'origin'),
+    git('symbolic-ref', '--short', 'refs/remotes/origin/HEAD'),
   ])
 
-  return { root, branch, isWorktree: gitDir !== commonDir, github: githubUrl(remote) }
+  return { root, branch, isDefault: branch === head.replace(/^origin\//, ''), isWorktree: gitDir !== commonDir, github: githubUrl(remote) }
 }
 
 async function readPorts($: Api, root: string): Promise<number[]> {

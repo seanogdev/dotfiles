@@ -9,7 +9,7 @@ const PANE = {
   requestId: 'session',
   props: { title: 'Session', isFocused: false, bodyColumns: 40, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} },
 } as const
-const worktree = { root: '/r/.claude/worktrees/x', branch: 'x', isWorktree: true, github: 'https://github.com/o/r' }
+const worktree = { root: '/r/.claude/worktrees/x', branch: 'x', isDefault: false, isWorktree: true, github: 'https://github.com/o/r' }
 
 const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], changes: [], skills: {}, pr: null }
 const noEnv = () => ({ value: undefined })
@@ -130,18 +130,19 @@ test('a skill the engine refused is no longer queued', async ($, on) => {
   })
   const ui = await $.ui.mount(PANE)
 
-  await ui.press({ key: 'worktree-cleanup' })
+  await ui.press({ key: 'git-cleanup' })
   await tick()
   expect(state.held.get('skills')?.value).toEqual({})
   await ui.unmount()
 })
 
-test('the skills shown follow the worktree and the PR', () => {
+test('the skills shown follow the branch and the PR', () => {
   const keys = (repo: typeof worktree, state?: string) =>
     actions(repo, state ? ({ state } as never) : null).map(action => action.command)
-  expect(keys({ ...worktree, isWorktree: false })).toEqual(['ship'])
-  expect(keys(worktree, 'OPEN')).toEqual(['ship', 'address-pr', 'resolve-conflicts', 'worktree-cleanup'])
-  expect(keys(worktree, 'MERGED')).toEqual(['ship', 'worktree-cleanup'])
+  expect(keys({ ...worktree, isWorktree: false, isDefault: true })).toEqual(['ship'])
+  expect(keys({ ...worktree, isWorktree: false })).toEqual(['ship', 'git-cleanup'])
+  expect(keys(worktree, 'OPEN')).toEqual(['ship', 'address-pr', 'resolve-conflicts', 'git-cleanup'])
+  expect(keys(worktree, 'MERGED')).toEqual(['ship', 'git-cleanup'])
 })
 
 test('the cards sit side by side as the pane widens', () => {
@@ -385,13 +386,13 @@ test('the engine diff and status become changes', () => {
 
 test('a queued or running skill shows its progress in place of its button', async ($, on) => {
   on('env.get', noEnv)
-  on('state.get', seed({ repo: worktree, skills: { ship: 'running', 'worktree-cleanup': 'queued' } }))
+  on('state.get', seed({ repo: worktree, skills: { ship: 'running', 'git-cleanup': 'queued' } }))
   const ui = await $.ui.mount(PANE)
 
   expect(await ui.find({ type: 'Button', key: 'ship' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /Shipping…/ })).toBeDefined()
-  expect(await ui.find({ type: 'Button', key: 'worktree-cleanup' })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /Cleaning up worktree…/ })).toBeDefined()
+  expect(await ui.find({ type: 'Button', key: 'git-cleanup' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Cleaning up branch…/ })).toBeDefined()
   await ui.unmount()
 })
 
@@ -406,7 +407,7 @@ test('running a skill marks it running', async ($, on) => {
 })
 
 test('a turn ends the skills that ran, leaving queued ones and a ship still watching', () => {
-  const runs = { ship: 'running', 'address-pr': 'running', 'worktree-cleanup': 'queued' } as const
-  expect(settle(runs, false)).toEqual({ 'worktree-cleanup': 'queued' })
-  expect(settle(runs, true)).toEqual({ ship: 'running', 'worktree-cleanup': 'queued' })
+  const runs = { ship: 'running', 'address-pr': 'running', 'git-cleanup': 'queued' } as const
+  expect(settle(runs, false)).toEqual({ 'git-cleanup': 'queued' })
+  expect(settle(runs, true)).toEqual({ ship: 'running', 'git-cleanup': 'queued' })
 })

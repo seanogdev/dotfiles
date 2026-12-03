@@ -1,4 +1,4 @@
-export type Repo = { root: string; branch: string; isWorktree: boolean; github: string | null }
+export type Repo = { root: string; branch: string; isDefault: boolean; isWorktree: boolean; github: string | null }
 export type ChangeStatus = 'M' | 'A' | 'D' | '?' | 'R' | 'U'
 export type Change = { path: string; status: ChangeStatus; added: number; removed: number }
 export type SkillRun = 'queued' | 'running'
