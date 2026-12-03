@@ -102,13 +102,6 @@ style = "bold yellow"
 detect_files = ['pnpm-lock.yaml']
 symbol = 'pnpm '
 
-[custom.agent_label]
-shell = ["sh"]
-when = true
-command = 'printf %s "$AGENT_LABEL"'
-format = '($output[ • ](fg:242))'
-unsafe_no_escape = true
-
 [custom.agent_repo]
 shell = ["sh"]
 when = true
@@ -190,7 +183,6 @@ style = "bold red"
 
 [profiles]
 claude-code = """
-${custom.agent_label}\
 ${custom.agent_repo}\
 ${custom.agent_github}\
 ${custom.agent_editor}\

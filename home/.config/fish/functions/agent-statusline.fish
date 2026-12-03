@@ -1,6 +1,6 @@
 #!/opt/homebrew/bin/fish
 
-function agent-statusline -a harness label
+function agent-statusline -a harness
     test -z "$harness"; and set harness claude
 
 set -g reset '\033[0m'
@@ -95,12 +95,6 @@ set -l segment4 (printf '%b󰆼 %s/%s [%s%%]%b' \
     (math --scale=0 "$used_pct") \
     $reset)
 
-set -lx AGENT_LABEL
-if test -n "$label"
-    set -l label_color $amber
-    test "$label" = personal; and set label_color $lime
-    set AGENT_LABEL (printf '%b%s%b' $label_color $label $reset)
-end
 set -lx AGENT_REPO $segment1
 set -lx AGENT_PORTS $segment3b
 set -lx AGENT_EDITOR $segment3c
