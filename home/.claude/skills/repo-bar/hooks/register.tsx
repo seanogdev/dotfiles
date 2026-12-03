@@ -240,9 +240,16 @@ export const register: Register = on => {
       </Box>
     )
 
+    const frame = {
+      flexDirection: 'column' as const,
+      width: '100%',
+      minHeight: e.props.scroll.bodyRows,
+      backgroundColor: 'black',
+    }
+
     if (!current)
       return (
-        <Box flexDirection="column">
+        <Box {...frame}>
           {session}
           <Text dimColor>Not in a git repository.</Text>
         </Box>
@@ -253,7 +260,7 @@ export const register: Register = on => {
     const create = compareUrl(current)
 
     return (
-      <Box flexDirection="column">
+      <Box {...frame}>
         {session}
         <Box flexDirection="column" borderStyle="round" borderColor="cyan" paddingX={1}>
           {current.isWorktree && (
