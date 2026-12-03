@@ -1,0 +1,66 @@
+import { expect, test } from 'claude-code/testing'
+
+import { githubUrl, orderPorts, parseCwds, parseListeners, usageColour, vscodeUrl } from './register'
+
+const BAND = { plugin: 'repo-bar', surface: 'terminal', component: 'AbovePrompt' } as const
+const band = {
+  hasSurvey: false,
+  isCollapsed: false,
+  isWorking: false,
+  maxRows: 10,
+  bodyColumns: 120,
+  scroll: { top: 0, bodyRows: 10, rows: 1 },
+  view: {},
+}
+const worktree = { root: '/r/.claude/worktrees/x', branch: 'x', isWorktree: true, github: 'https://github.com/o/r' }
+
+const seed = (values: Record<string, unknown>) => (_: unknown, e: { key: string }) => ({
+  value: e.key in values ? { value: values[e.key], version: 1 } : undefined,
+})
+
+test('a worktree session shows the links, ports, limits and the remove button', async ($, on) => {
+  on('state.get', seed({ repo: worktree, ports: [5173], limits: [{ label: '5h', percent: 38, resets: '21:10' }] }))
+  const prompts: string[] = []
+  on('prompt.submit', (_, e) => (prompts.push(e.text), { drop: 'test' }))
+  const ui = await $.ui.mount({ ...BAND, props: band })
+
+  expect(await ui.find({ type: 'Link', text: /code/ })).toBeDefined()
+  expect((await ui.find({ type: 'Link', text: /GitHub/ }))?.props.href).toBe('https://github.com/o/r')
+  expect((await ui.find({ type: 'Link', text: /:5173/ }))?.props.href).toBe('http://localhost:5173')
+  expect(await ui.find({ type: 'Text', text: /38%/ })).toBeDefined()
+  await ui.press({ key: 'remove-worktree' })
+  expect(prompts).toEqual(['Remove the worktree'])
+  await ui.unmount()
+})
+
+test('the main checkout has no remove button', async ($, on) => {
+  on('state.get', seed({ repo: { ...worktree, isWorktree: false }, ports: [], limits: [] }))
+  const ui = await $.ui.mount({ ...BAND, props: band })
+
+  expect(await ui.find({ type: 'Button' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('lsof listeners skip the browser tools and repeats', () => {
+  const output = ['p1', 'cvite', 'n*:5173', 'n[::1]:5173', 'p2', 'cagent-browser', 'n*:9222', 'p3', 'cnode', 'n127.0.0.1:53'].join('\n')
+  expect(parseListeners(output)).toEqual([
+    { pid: '1', port: 5173 },
+    { pid: '3', port: 53 },
+  ])
+})
+
+test('only processes running inside the repo count', () => {
+  const output = ['p1', 'fcwd', 'n/r', 'p2', 'fcwd', 'n/r/web', 'p3', 'fcwd', 'n/rx'].join('\n')
+  expect([...parseCwds(output, '/r')]).toEqual(['1', '2'])
+})
+
+test('dev ports come first, three at most', () => {
+  expect(orderPorts([53772, 53, 5173, 8080, 5173])).toEqual([5173, 8080, 53])
+})
+
+test('links and colours', () => {
+  expect(githubUrl('git@github.com:Teamwork/app.git')).toBe('https://github.com/Teamwork/app')
+  expect(githubUrl('https://gitlab.com/o/r')).toBeNull()
+  expect(vscodeUrl('/a b')).toBe('vscode://file/a%20b')
+  expect([usageColour(10), usageColour(60), usageColour(90)]).toEqual(['green', 'yellow', 'red'])
+})
