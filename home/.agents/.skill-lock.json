@@ -250,6 +250,15 @@
       "skillFolderHash": "b4756dd698b4f6f586f296ccc7163af758ed0b41",
       "installedAt": "2026-11-23T19:17:19Z",
       "updatedAt": "2026-12-03T11:43:25Z"
+    },
+    "worktree-cleanup": {
+      "source": "seanogdev/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/seanogdev/skills.git",
+      "skillPath": "skills/worktree-cleanup/SKILL.md",
+      "skillFolderHash": "fac43acfeb30434a737d3b0e773fdaf993c91f99",
+      "installedAt": "2026-12-03T21:25:14Z",
+      "updatedAt": "2026-12-03T21:25:14Z"
     }
   }
 }
