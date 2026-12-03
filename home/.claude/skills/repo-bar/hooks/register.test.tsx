@@ -310,15 +310,12 @@ test('the pane lists uncommitted changes with their line counts', async ($, on) 
   await ui.unmount()
 })
 
-test('the change totals open the diff panel', async ($, on) => {
+test('the change totals open the repo in VS Code', async ($, on) => {
   on('env.get', noEnv)
   on('state.get', seed({ repo: worktree, changes: [{ path: 'a.ts', status: 'M', added: 1, removed: 0 }] }))
-  const commands: string[] = []
-  on('command.run', (_, e) => (commands.push(e.command), { text: '' }))
   const ui = await $.ui.mount(PANE)
 
-  await ui.press({ key: 'open-diff' })
-  expect(commands).toEqual(['diff'])
+  expect((await ui.find({ type: 'Link', text: /\+1 −0/ }))?.props.href).toBe('vscode://file/r/.claude/worktrees/x')
   await ui.unmount()
 })
 

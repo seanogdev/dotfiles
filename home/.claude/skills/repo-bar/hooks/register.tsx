@@ -430,10 +430,10 @@ export const register: Register = on => {
             <Box width={width} flexDirection="column" borderStyle="round" borderColor="yellow" paddingX={1}>
               <Box gap={2}>
                 <Text bold color="yellow">{`󰊢 ${edited.length} uncommitted`}</Text>
-                <Button key="open-diff" onPress={() => void $.command.run({ command: 'diff', args: '' })}>
+                <Link href={vscodeUrl(current.root)}>
                   <Text color="green">{`+${edited.reduce((sum, change) => sum + change.added, 0)}`}</Text>{' '}
                   <Text color="red">{`−${edited.reduce((sum, change) => sum + change.removed, 0)}`}</Text>
-                </Button>
+                </Link>
               </Box>
               {edited.slice(0, MAX_CHANGES).map(change => (
                 <Box key={change.path} gap={1}>
