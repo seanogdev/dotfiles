@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { checkBar, compareUrl, countChecks, githubUrl, label, orderPorts, parseCwds, parseListeners, parsePr, vscodeUrl } from './register'
+import { actions, checkBar, compareUrl, countChecks, githubUrl, parseColour, label, orderPorts, parseCwds, parseListeners, parsePr, vscodeUrl } from './register'
 
 const PANE = {
   plugin: 'repo-bar',
@@ -38,26 +38,49 @@ test('outside a repo the pane says so', async ($, on) => {
   await ui.unmount()
 })
 
-test('a worktree session gets a remove button in the pane', async ($, on) => {
-  on('env.get', noEnv)
+test('the SESSION_LABEL band heads the pane', async ($, on) => {
+  on('env.get', (_, e) => ({ value: e.name === 'SESSION_LABEL' ? 'Work' : '#1E2A5E' }))
   on('state.get', seed({ repo: worktree }))
-  const prompts: string[] = []
-  on('prompt.submit', (_, e) => (prompts.push(e.text), { drop: 'test' }))
   const ui = await $.ui.mount(PANE)
 
-  await ui.press({ key: 'remove-worktree' })
-  expect(prompts).toEqual(['Remove the worktree'])
+  expect((await ui.find({ type: 'Text', text: /^WORK$/ }))?.props).toMatchObject({ backgroundColor: '#1e2a5e', bold: true })
   await ui.unmount()
 })
 
-test('the main checkout has no remove button', async ($, on) => {
-  on('env.get', noEnv)
-  on('state.get', seed({ repo: { ...worktree, isWorktree: false } }))
+test('with no SESSION_LABEL the pane has no band', async ($, on) => {
+  on('env.get', (_, e) => ({ value: e.name === 'SESSION_LABEL' ? undefined : '#1e2a5e' }))
+  on('state.get', seed({ repo: worktree }))
   const ui = await $.ui.mount(PANE)
 
-  expect(await ui.find({ type: 'Button', key: 'remove-worktree' })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /Worktree/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /WORK/ })).toBeUndefined()
   await ui.unmount()
+})
+
+test('a skill button runs its command', async ($, on) => {
+  on('env.get', noEnv)
+  on('state.get', seed({ repo: worktree }))
+  const commands: string[] = []
+  on('command.run', (_, e) => (commands.push(e.command), { text: '' }))
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'worktree-cleanup' })
+  await ui.press({ key: 'ship' })
+  expect(commands).toEqual(['worktree-cleanup', 'ship'])
+  await ui.unmount()
+})
+
+test('the skills shown follow the worktree and the PR', () => {
+  const keys = (repo: typeof worktree, state?: string) =>
+    actions(repo, state ? ({ state } as never) : null).map(action => action.key)
+  expect(keys({ ...worktree, isWorktree: false })).toEqual(['ship'])
+  expect(keys(worktree, 'OPEN')).toEqual(['ship', 'address-pr', 'resolve-conflicts', 'worktree-cleanup'])
+  expect(keys(worktree, 'MERGED')).toEqual(['ship', 'worktree-cleanup'])
+})
+
+test('only a six-digit hex colour counts', () => {
+  expect(parseColour('#1E2A5E')).toBe('#1e2a5e')
+  expect(parseColour('indigo')).toBeUndefined()
+  expect(parseColour(undefined)).toBeUndefined()
 })
 
 test('lsof listeners skip the browser tools and repeats', () => {

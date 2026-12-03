@@ -17,6 +17,7 @@ const FAILED = new Set(['FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT', 'ACTION_RE
 const PASSED = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED'])
 
 const MAX_FAILING = 3
+const LABEL_TEXT = '#d8e0ff'
 const BAR_WIDTH = 24
 const STATE_COLOURS: Record<string, string> = { OPEN: 'green', DRAFT: 'gray', MERGED: 'magenta', CLOSED: 'red' }
 const REVIEWS: Record<string, { text: string; colour: string }> = {
@@ -34,6 +35,17 @@ const MERGES: Record<string, { text: string; colour: string }> = {
 }
 const IGNORED_COMMANDS = /^(agent-browser|Google Chrome for Testing)/
 const MAX_PORTS = 3
+
+export const parseColour = (value: string | undefined) =>
+  /^#[0-9a-f]{6}$/i.test(value?.trim() ?? '') ? value!.trim().toLowerCase() : undefined
+
+export const actions = (current: Repo, open: Pr | null) =>
+  [
+    { key: 'ship', label: '󰑮 Ship', command: 'ship', isShown: true },
+    { key: 'address-pr', label: '󰍪 Address PR', command: 'address-pr', isShown: open?.state === 'OPEN' || open?.state === 'DRAFT' },
+    { key: 'resolve-conflicts', label: '⇄ Resolve conflicts', command: 'resolve-conflicts', isShown: !!open && open.state !== 'MERGED' && open.state !== 'CLOSED' },
+    { key: 'worktree-cleanup', label: '󰆴 Clean up worktree', command: 'worktree-cleanup', isShown: current.isWorktree },
+  ].filter(action => action.isShown)
 
 export const githubUrl = (remote: string) => {
   const slug = /github\.com[:/](.+?)(?:\.git)?\/?$/.exec(remote.trim())?.[1]
@@ -220,9 +232,29 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Link, Text } = $.ui.resolve(e)
-    const [current, listening, open] = await Promise.all([read($, repo), read($, ports), read($, pr)])
+    const [current, listening, open, colour, name] = await Promise.all([
+      read($, repo),
+      read($, ports),
+      read($, pr),
+      $.env.get('SESSION_COLOUR'),
+      $.env.get('SESSION_LABEL'),
+    ])
+    const badge = parseColour(colour)
+    const session = badge && name?.trim() && (
+      <Box width="100%" justifyContent="center" backgroundColor={badge}>
+        <Text bold size="title" color={LABEL_TEXT} backgroundColor={badge}>
+          {name.trim().toUpperCase()}
+        </Text>
+      </Box>
+    )
 
-    if (!current) return <Text dimColor>Not in a git repository.</Text>
+    if (!current)
+      return (
+        <Box flexDirection="column" rowGap={1}>
+          {session}
+          <Text dimColor>Not in a git repository.</Text>
+        </Box>
+      )
 
     const review = open && REVIEWS[open.review]
     const merge = open && MERGES[open.merge]
@@ -230,17 +262,9 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column" rowGap={1}>
+        {session}
         <Box flexDirection="column" borderStyle="round" borderColor="cyan" paddingX={1}>
-          {current.isWorktree && (
-            <Box columnGap={2} flexWrap="wrap">
-              <Text color="magenta">{`󰙅 Worktree ${current.root.split('/').at(-1)}`}</Text>
-              <Button
-                key="remove-worktree"
-                label="Remove worktree"
-                onPress={() => void $.prompt.submit({ text: 'Remove the worktree' })}
-              />
-            </Box>
-          )}
+          {current.isWorktree && <Text color="magenta">{`󰙅 Worktree ${current.root.split('/').at(-1)}`}</Text>}
           <Box columnGap={2} flexWrap="wrap">
             <Link href={vscodeUrl(current.root)} label="󰨞 Open in VS Code" />
             {current.github && <Link href={current.github} label="󰊤 View repo on GitHub" />}
@@ -298,6 +322,14 @@ export const register: Register = on => {
             {create && <Link href={create} label="󰊤 Create a PR on GitHub ↗" />}
           </Box>
         )}
+        <Box flexDirection="column" borderStyle="round" borderColor="magenta" paddingX={1}>
+          <Text bold color="magenta">Skills</Text>
+          <Box columnGap={2} flexWrap="wrap">
+            {actions(current, open).map(action => (
+              <Button key={action.key} label={action.label} onPress={() => void $.command.run({ command: action.command, args: '' })} />
+            ))}
+          </Box>
+        </Box>
       </Box>
     )
   })
