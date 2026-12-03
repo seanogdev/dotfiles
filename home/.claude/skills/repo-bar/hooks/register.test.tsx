@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { checkBar, compareUrl, countChecks, githubUrl, label, orderPorts, parseColour, parseCwds, parseListeners, parsePr, vscodeUrl } from './register'
+import { checkBar, compareUrl, countChecks, githubUrl, label, orderPorts, parseCwds, parseListeners, parsePr, vscodeUrl } from './register'
 
 const PANE = {
   plugin: 'repo-bar',
@@ -35,24 +35,6 @@ test('outside a repo the pane says so', async ($, on) => {
   const ui = await $.ui.mount(PANE)
 
   expect(await ui.find({ type: 'Text', text: /Not in a git repository/ })).toBeDefined()
-  await ui.unmount()
-})
-
-test('the SESSION_LABEL badge heads the pane', async ($, on) => {
-  on('env.get', (_, e) => ({ value: e.name === 'SESSION_LABEL' ? 'Work' : '#1E2A5E' }))
-  on('state.get', seed({ repo: worktree }))
-  const ui = await $.ui.mount(PANE)
-
-  expect((await ui.find({ type: 'Text', text: /^WORK$/ }))?.props).toMatchObject({ backgroundColor: '#1e2a5e', color: '#d8e0ff', bold: true, size: 'title' })
-  await ui.unmount()
-})
-
-test('with no SESSION_LABEL the pane has no badge', async ($, on) => {
-  on('env.get', (_, e) => ({ value: e.name === 'SESSION_LABEL' ? undefined : '#1e2a5e' }))
-  on('state.get', seed({}))
-  const ui = await $.ui.mount(PANE)
-
-  expect(await ui.find({ type: 'Text', text: /Work/ })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -99,9 +81,6 @@ test('links and colours', () => {
   expect(githubUrl('git@github.com:Teamwork/app.git')).toBe('https://github.com/Teamwork/app')
   expect(githubUrl('https://gitlab.com/o/r')).toBeNull()
   expect(vscodeUrl('/a b')).toBe('vscode://file/a%20b')
-  expect(parseColour('#1E2A5E')).toBe('#1e2a5e')
-  expect(parseColour('indigo')).toBeUndefined()
-  expect(parseColour('#123')).toBeUndefined()
 })
 
 test('the pane shows the PR status and opens it on GitHub', async ($, on) => {
@@ -211,11 +190,23 @@ test('/session-pane hides a shown pane and shows a hidden one', async ($, on) =>
   const closed: string[] = []
   on('ui.panes', () => ({ value: isShown ? [{ id: 'session', isShown: true }] : [] }))
   on('ui.close', (_, e) => (closed.push(e.id), { value: undefined }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
+  const opened: unknown[] = []
+  on('ui.open', (_, e) => (opened.push(e), { value: { isPlaced: true } }))
   on('env.get', noEnv)
 
   expect(await $.command.run({ command: 'session-pane', args: '' })).toMatchObject({ text: 'Session pane closed.' })
   isShown = false
   expect(await $.command.run({ command: 'session-pane', args: '' })).toMatchObject({ text: 'Session pane opened.' })
   expect(closed).toEqual(['session'])
+  expect(opened).toEqual([{ id: 'session', title: 'Session', backgroundColor: 'black' }])
+})
+
+test('the pane is titled with SESSION_LABEL', async ($, on) => {
+  const opened: { title?: string }[] = []
+  on('ui.panes', () => ({ value: [] }))
+  on('ui.open', (_, e) => (opened.push(e), { value: { isPlaced: true } }))
+  on('env.get', (_, e) => ({ value: e.name === 'SESSION_LABEL' ? ' Work ' : undefined }))
+
+  await $.command.run({ command: 'session-pane', args: '' })
+  expect(opened[0]?.title).toBe('Work')
 })

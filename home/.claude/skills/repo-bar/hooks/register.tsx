@@ -34,7 +34,6 @@ const MERGES: Record<string, { text: string; colour: string }> = {
 }
 const IGNORED_COMMANDS = /^(agent-browser|Google Chrome for Testing)/
 const MAX_PORTS = 3
-const LABEL_TEXT = '#d8e0ff'
 
 export const githubUrl = (remote: string) => {
   const slug = /github\.com[:/](.+?)(?:\.git)?\/?$/.exec(remote.trim())?.[1]
@@ -42,9 +41,6 @@ export const githubUrl = (remote: string) => {
 }
 
 export const vscodeUrl = (root: string) => `vscode://file${root.replaceAll(' ', '%20')}`
-
-export const parseColour = (value: string | undefined) =>
-  /^#[0-9a-f]{6}$/i.test(value?.trim() ?? '') ? value!.trim().toLowerCase() : undefined
 
 export const parseListeners = (output: string) => {
   const listeners: { pid: string; port: number }[] = []
@@ -194,7 +190,7 @@ async function refreshShown($: Api) {
 
 async function openPane($: Api) {
   const session = (await $.env.get('SESSION_LABEL'))?.trim()
-  return $.ui.open({ id: PANE, title: session ? `${session} session` : 'Session' })
+  return $.ui.open({ id: PANE, title: session || 'Session', backgroundColor: 'black' })
 }
 
 export const register: Register = on => {
@@ -224,44 +220,16 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Link, Text } = $.ui.resolve(e)
-    const [current, listening, open, colour, name] = await Promise.all([
-      read($, repo),
-      read($, ports),
-      read($, pr),
-      $.env.get('SESSION_COLOUR'),
-      $.env.get('SESSION_LABEL'),
-    ])
-    const badge = parseColour(colour)
-    const session = badge && name?.trim() && (
-      <Box width="100%" justifyContent="center" backgroundColor={badge}>
-        <Text bold size="title" color={LABEL_TEXT} backgroundColor={badge}>
-          {name.trim().toUpperCase()}
-        </Text>
-      </Box>
-    )
+    const [current, listening, open] = await Promise.all([read($, repo), read($, ports), read($, pr)])
 
-    const frame = {
-      flexDirection: 'column' as const,
-      width: '100%',
-      minHeight: e.props.scroll.bodyRows,
-      backgroundColor: 'black',
-    }
-
-    if (!current)
-      return (
-        <Box {...frame}>
-          {session}
-          <Text dimColor>Not in a git repository.</Text>
-        </Box>
-      )
+    if (!current) return <Text dimColor>Not in a git repository.</Text>
 
     const review = open && REVIEWS[open.review]
     const merge = open && MERGES[open.merge]
     const create = compareUrl(current)
 
     return (
-      <Box {...frame}>
-        {session}
+      <Box flexDirection="column" rowGap={1}>
         <Box flexDirection="column" borderStyle="round" borderColor="cyan" paddingX={1}>
           {current.isWorktree && (
             <Box columnGap={2} flexWrap="wrap">
