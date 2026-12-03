@@ -208,25 +208,27 @@ export const register: Register = on => {
     return result
   })
 
-  on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
-    const [modes, colour, name] = await Promise.all([next(e), $.env.get('SESSION_COLOUR'), $.env.get('SESSION_LABEL')])
-    const badge = parseColour(colour)
-    if (!badge || !name?.trim()) return modes
-
-    const { Box, Text } = $.ui.resolve(e)
-    return (
-      <Box gap={2}>
-        {modes}
-        <Text bold color={badge} backgroundColor={BADGE_BACKGROUND}>{` ${name.trim()} `}</Text>
-      </Box>
-    )
-  })
-
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Link, Text } = $.ui.resolve(e)
-    const [current, listening, open] = await Promise.all([read($, repo), read($, ports), read($, pr)])
+    const [current, listening, open, colour, name] = await Promise.all([
+      read($, repo),
+      read($, ports),
+      read($, pr),
+      $.env.get('SESSION_COLOUR'),
+      $.env.get('SESSION_LABEL'),
+    ])
+    const badge = parseColour(colour)
+    const session = badge && name?.trim() && (
+      <Text bold color={badge} backgroundColor={BADGE_BACKGROUND}>{` ${name.trim()} `}</Text>
+    )
 
-    if (!current) return <Text dimColor>Not in a git repository.</Text>
+    if (!current)
+      return (
+        <Box flexDirection="column">
+          {session}
+          <Text dimColor>Not in a git repository.</Text>
+        </Box>
+      )
 
     const review = open && REVIEWS[open.review]
     const merge = open && MERGES[open.merge]
@@ -234,6 +236,7 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column">
+        {session}
         <Box flexDirection="column" borderStyle="round" borderColor="cyan" paddingX={1}>
           {current.isWorktree && (
             <Box columnGap={2} flexWrap="wrap">

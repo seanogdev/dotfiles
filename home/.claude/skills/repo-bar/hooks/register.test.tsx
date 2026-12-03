@@ -2,7 +2,6 @@ import { expect, test } from 'claude-code/testing'
 
 import { checkBar, compareUrl, countChecks, githubUrl, label, orderPorts, parseColour, parseCwds, parseListeners, parsePr, vscodeUrl } from './register'
 
-const MODES = { plugin: 'repo-bar', surface: 'terminal', component: 'SessionMode' } as const
 const PANE = {
   plugin: 'repo-bar',
   surface: 'terminal',
@@ -13,11 +12,13 @@ const PANE = {
 const worktree = { root: '/r/.claude/worktrees/x', branch: 'x', isWorktree: true, github: 'https://github.com/o/r' }
 
 const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], pr: null }
+const noEnv = () => ({ value: undefined })
 const seed = (values: Record<string, unknown>) => (_: unknown, e: { key: string }) => ({
   value: { value: { ...DEFAULTS, ...values }[e.key], version: 1 },
 })
 
 test('the pane holds the repo links and dev servers', async ($, on) => {
+  on('env.get', noEnv)
   on('state.get', seed({ repo: worktree, ports: [5173] }))
   const ui = await $.ui.mount(PANE)
 
@@ -28,6 +29,7 @@ test('the pane holds the repo links and dev servers', async ($, on) => {
 })
 
 test('outside a repo the pane says so', async ($, on) => {
+  on('env.get', noEnv)
   on('state.get', seed({}))
   const ui = await $.ui.mount(PANE)
 
@@ -35,33 +37,26 @@ test('outside a repo the pane says so', async ($, on) => {
   await ui.unmount()
 })
 
-test('the footer holds only the session label', async ($, on) => {
+test('the SESSION_LABEL badge heads the pane', async ($, on) => {
   on('env.get', (_, e) => ({ value: e.name === 'SESSION_LABEL' ? 'Work' : '#1E2A5E' }))
-  on('state.get', seed({ repo: worktree, ports: [5173] }))
-  const ui = await $.ui.mount({ ...MODES, props: { modes: [] } })
-
-  expect(await ui.find({ type: 'Link' })).toBeUndefined()
-  await ui.unmount()
-})
-
-test('the SESSION_LABEL badge sits beside the session modes', async ($, on) => {
-  on('env.get', (_, e) => ({ value: e.name === 'SESSION_LABEL' ? 'Work' : '#1E2A5E' }))
-  on('state.get', seed({}))
-  const ui = await $.ui.mount({ ...MODES, props: { modes: [] } })
+  on('state.get', seed({ repo: worktree }))
+  const ui = await $.ui.mount(PANE)
 
   expect((await ui.find({ type: 'Text', text: / Work / }))?.props).toMatchObject({ color: '#1e2a5e', bold: true })
   await ui.unmount()
 })
 
-test('with no SESSION_LABEL there is no badge', async ($, on) => {
+test('with no SESSION_LABEL the pane has no badge', async ($, on) => {
   on('env.get', (_, e) => ({ value: e.name === 'SESSION_LABEL' ? undefined : '#1e2a5e' }))
-  const ui = await $.ui.mount({ ...MODES, props: { modes: [] } })
+  on('state.get', seed({}))
+  const ui = await $.ui.mount(PANE)
 
   expect(await ui.find({ type: 'Text', text: /Work/ })).toBeUndefined()
   await ui.unmount()
 })
 
 test('a worktree session gets a remove button in the pane', async ($, on) => {
+  on('env.get', noEnv)
   on('state.get', seed({ repo: worktree }))
   const prompts: string[] = []
   on('prompt.submit', (_, e) => (prompts.push(e.text), { drop: 'test' }))
@@ -73,6 +68,7 @@ test('a worktree session gets a remove button in the pane', async ($, on) => {
 })
 
 test('the main checkout has no remove button', async ($, on) => {
+  on('env.get', noEnv)
   on('state.get', seed({ repo: { ...worktree, isWorktree: false } }))
   const ui = await $.ui.mount(PANE)
 
@@ -122,6 +118,7 @@ test('the pane shows the PR status and opens it on GitHub', async ($, on) => {
     files: 3,
     merge: 'BLOCKED',
   }
+  on('env.get', noEnv)
   on('state.get', seed({ repo: worktree, pr: { shape: 'pr-2', value: pr } }))
   const ui = await $.ui.mount(PANE)
 
@@ -138,6 +135,7 @@ test('the pane shows the PR status and opens it on GitHub', async ($, on) => {
 })
 
 test('with no PR the pane links to creating one', async ($, on) => {
+  on('env.get', noEnv)
   on('state.get', seed({ repo: worktree }))
   const ui = await $.ui.mount(PANE)
 
@@ -199,6 +197,7 @@ test('the checks bar keeps every outcome visible', () => {
 })
 
 test('a PR stored before the status fields is declined', async ($, on) => {
+  on('env.get', noEnv)
   on('state.get', seed({ repo: worktree, pr: { number: 7, title: 'Old', url: 'u', state: 'OPEN' } }))
   const ui = await $.ui.mount(PANE)
 
