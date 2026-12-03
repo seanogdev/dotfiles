@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { checkBar, compareUrl, countChecks, githubUrl, label, orderPorts, parseColour, parseCwds, parseListeners, parsePr, vscodeUrl } from './register'
+import { checkBar, compareUrl, countChecks, githubUrl, label, orderPorts, parseColour, parseCwds, parseListeners, parsePr, spaced, vscodeUrl } from './register'
 
 const PANE = {
   plugin: 'repo-bar',
@@ -19,12 +19,13 @@ const seed = (values: Record<string, unknown>) => (_: unknown, e: { key: string 
 
 test('the pane holds the repo links and dev servers', async ($, on) => {
   on('env.get', noEnv)
-  on('state.get', seed({ repo: worktree, ports: [5173] }))
+  on('state.get', seed({ repo: worktree, ports: [5173, 8080] }))
   const ui = await $.ui.mount(PANE)
 
+  expect((await ui.findAll({ type: 'Link', text: /localhost/ })).length).toBe(2)
   expect((await ui.find({ type: 'Link', text: /Open in VS Code/ }))?.props.href).toBe('vscode://file/r/.claude/worktrees/x')
   expect((await ui.find({ type: 'Link', text: /View repo on GitHub/ }))?.props.href).toBe('https://github.com/o/r')
-  expect((await ui.find({ type: 'Link', text: /:5173/ }))?.props.href).toBe('http://localhost:5173')
+  expect((await ui.find({ type: 'Link', text: /localhost:5173/ }))?.props.href).toBe('http://localhost:5173')
   await ui.unmount()
 })
 
@@ -42,7 +43,7 @@ test('the SESSION_LABEL badge heads the pane', async ($, on) => {
   on('state.get', seed({ repo: worktree }))
   const ui = await $.ui.mount(PANE)
 
-  expect((await ui.find({ type: 'Text', text: / Work / }))?.props).toMatchObject({ color: '#1e2a5e', bold: true })
+  expect((await ui.find({ type: 'Text', text: /W O R K/ }))?.props).toMatchObject({ backgroundColor: '#1e2a5e', color: '#d8e0ff', bold: true, size: 'title' })
   await ui.unmount()
 })
 
@@ -184,6 +185,7 @@ test('gh pr view output becomes a PR summary', () => {
 
 test('names and labels', () => {
   expect(label('REVIEW_REQUIRED')).toBe('Review required')
+  expect(spaced(' Work ')).toBe('W O R K')
   expect(compareUrl({ ...worktree, branch: 'a/b' })).toBe('https://github.com/o/r/compare/a%2Fb?expand=1')
   expect(compareUrl({ ...worktree, github: null })).toBeNull()
 })
@@ -203,4 +205,18 @@ test('a PR stored before the status fields is declined', async ($, on) => {
 
   expect(await ui.find({ type: 'Text', text: /No PR/ })).toBeDefined()
   await ui.unmount()
+})
+
+test('/session-pane hides a shown pane and shows a hidden one', async ($, on) => {
+  let isShown = true
+  const closed: string[] = []
+  on('ui.panes', () => ({ value: isShown ? [{ id: 'session', isShown: true }] : [] }))
+  on('ui.close', (_, e) => (closed.push(e.id), { value: undefined }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('env.get', noEnv)
+
+  expect(await $.command.run({ command: 'session-pane', args: '' })).toMatchObject({ text: 'Session pane closed.' })
+  isShown = false
+  expect(await $.command.run({ command: 'session-pane', args: '' })).toMatchObject({ text: 'Session pane opened.' })
+  expect(closed).toEqual(['session'])
 })

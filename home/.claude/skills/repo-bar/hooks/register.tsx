@@ -10,6 +10,7 @@ const ports = atom({ plugin: 'repo-bar', key: 'ports' } as const, [])
 const pr = atom({ plugin: 'repo-bar', key: 'pr' } as const, null, { shape: 'pr-2' })
 
 const PANE = 'session'
+const REFRESH_MS = 60_000
 const PR_FIELDS =
   'number,title,url,state,isDraft,reviewDecision,statusCheckRollup,comments,additions,deletions,changedFiles,mergeStateStatus'
 const FAILED = new Set(['FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'])
@@ -33,7 +34,7 @@ const MERGES: Record<string, { text: string; colour: string }> = {
 }
 const IGNORED_COMMANDS = /^(agent-browser|Google Chrome for Testing)/
 const MAX_PORTS = 3
-const BADGE_BACKGROUND = '#d8e0ff'
+const LABEL_TEXT = '#d8e0ff'
 
 export const githubUrl = (remote: string) => {
   const slug = /github\.com[:/](.+?)(?:\.git)?\/?$/.exec(remote.trim())?.[1]
@@ -41,6 +42,8 @@ export const githubUrl = (remote: string) => {
 }
 
 export const vscodeUrl = (root: string) => `vscode://file${root.replaceAll(' ', '%20')}`
+
+export const spaced = (value: string) => [...value.trim().toUpperCase()].join(' ')
 
 export const parseColour = (value: string | undefined) =>
   /^#[0-9a-f]{6}$/i.test(value?.trim() ?? '') ? value!.trim().toLowerCase() : undefined
@@ -183,6 +186,14 @@ async function refresh($: Api) {
   await update($, pr, () => open)
 }
 
+async function isPaneShown($: Api) {
+  return (await $.ui.panes()).some(pane => pane.id === PANE && pane.isShown)
+}
+
+async function refreshShown($: Api) {
+  if (await isPaneShown($)) await refresh($)
+}
+
 async function openPane($: Api) {
   const session = (await $.env.get('SESSION_LABEL'))?.trim()
   return $.ui.open({ id: PANE, title: session ? `${session} session` : 'Session' })
@@ -191,13 +202,18 @@ async function openPane($: Api) {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const result = await next(e)
-    await $.command.register({ name: 'session-pane', description: 'Show the repo, branch and PR of this session in a pane' })
+    await $.command.register({ name: 'session-pane', description: 'Show or hide the session pane' })
     void openPane($)
+    $.clock.every(REFRESH_MS, () => void refreshShown($))
     await refresh($)
     return result
   })
 
   on('command.run', { command: 'session-pane' }, async $ => {
+    if (await isPaneShown($)) {
+      await $.ui.close({ id: PANE })
+      return { text: 'Session pane closed.' }
+    }
     await openPane($)
     return { text: 'Session pane opened.' }
   })
@@ -219,7 +235,11 @@ export const register: Register = on => {
     ])
     const badge = parseColour(colour)
     const session = badge && name?.trim() && (
-      <Text bold color={badge} backgroundColor={BADGE_BACKGROUND}>{` ${name.trim()} `}</Text>
+      <Box width="100%" justifyContent="center" paddingY={1} backgroundColor={badge}>
+        <Text bold size="title" color={LABEL_TEXT} backgroundColor={badge}>
+          {spaced(name)}
+        </Text>
+      </Box>
     )
 
     if (!current)
@@ -253,10 +273,10 @@ export const register: Register = on => {
             {current.github && <Link href={current.github} label="󰊤 View repo on GitHub" />}
           </Box>
           {listening.length > 0 && (
-            <Box gap={1}>
+            <Box flexDirection="column" marginTop={1}>
               <Text color="green">󰖟 Dev servers</Text>
               {listening.map(port => (
-                <Link key={String(port)} href={`http://localhost:${port}`} label={`:${port}`} />
+                <Link key={String(port)} href={`http://localhost:${port}`} label={`  localhost:${port}`} />
               ))}
             </Box>
           )}
@@ -305,7 +325,6 @@ export const register: Register = on => {
             {create && <Link href={create} label="󰊤 Create a PR on GitHub ↗" />}
           </Box>
         )}
-        <Button key="refresh" label="↻ Refresh" onPress={() => void refresh($)} />
       </Box>
     )
   })
