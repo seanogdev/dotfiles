@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { checkBar, compareUrl, countChecks, githubUrl, label, orderPorts, parseColour, parseCwds, parseListeners, parsePr, spaced, vscodeUrl } from './register'
+import { checkBar, compareUrl, countChecks, githubUrl, label, orderPorts, parseColour, parseCwds, parseListeners, parsePr, vscodeUrl } from './register'
 
 const PANE = {
   plugin: 'repo-bar',
@@ -43,7 +43,7 @@ test('the SESSION_LABEL badge heads the pane', async ($, on) => {
   on('state.get', seed({ repo: worktree }))
   const ui = await $.ui.mount(PANE)
 
-  expect((await ui.find({ type: 'Text', text: /W O R K/ }))?.props).toMatchObject({ backgroundColor: '#1e2a5e', color: '#d8e0ff', bold: true, size: 'title' })
+  expect((await ui.find({ type: 'Text', text: /^WORK$/ }))?.props).toMatchObject({ backgroundColor: '#1e2a5e', color: '#d8e0ff', bold: true, size: 'title' })
   await ui.unmount()
 })
 
@@ -185,7 +185,6 @@ test('gh pr view output becomes a PR summary', () => {
 
 test('names and labels', () => {
   expect(label('REVIEW_REQUIRED')).toBe('Review required')
-  expect(spaced(' Work ')).toBe('W O R K')
   expect(compareUrl({ ...worktree, branch: 'a/b' })).toBe('https://github.com/o/r/compare/a%2Fb?expand=1')
   expect(compareUrl({ ...worktree, github: null })).toBeNull()
 })

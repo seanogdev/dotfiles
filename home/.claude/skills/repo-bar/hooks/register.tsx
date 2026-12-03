@@ -43,8 +43,6 @@ export const githubUrl = (remote: string) => {
 
 export const vscodeUrl = (root: string) => `vscode://file${root.replaceAll(' ', '%20')}`
 
-export const spaced = (value: string) => [...value.trim().toUpperCase()].join(' ')
-
 export const parseColour = (value: string | undefined) =>
   /^#[0-9a-f]{6}$/i.test(value?.trim() ?? '') ? value!.trim().toLowerCase() : undefined
 
@@ -237,7 +235,7 @@ export const register: Register = on => {
     const session = badge && name?.trim() && (
       <Box width="100%" justifyContent="center" paddingY={1} backgroundColor={badge}>
         <Text bold size="title" color={LABEL_TEXT} backgroundColor={badge}>
-          {spaced(name)}
+          {name.trim().toUpperCase()}
         </Text>
       </Box>
     )
