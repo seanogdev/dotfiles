@@ -7,12 +7,16 @@ export type Pr = {
   state: string
   review: string
   checks: Checks
+  failing: string[]
   comments: number
+  additions: number
+  deletions: number
+  files: number
+  merge: string
 }
-export type Limit = { label: string; percent: number; resets: string }
 
 declare module 'claude-code' {
   interface PluginState {
-    'repo-bar': { repo: Repo | null; ports: number[]; limits: Limit[]; pr: Pr | null }
+    'repo-bar': { repo: Repo | null; ports: number[]; pr: Shaped<Pr | null> }
   }
 }

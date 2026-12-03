@@ -1,1 +1,1 @@
-{ "name": "repo-bar", "version": "0.1.0", "description": "A pane with the session's repo, branch, worktree, PR, VS Code and GitHub links, dev-server ports and subscription usage; the session label in the footer; and a button above the prompt that removes the worktree the session is in.", "types": "./types/index.d.ts" }
+{ "name": "repo-bar", "version": "0.1.0", "description": "A session pane with the worktree and a button to remove it, VS Code and GitHub links, dev-server ports and the PR's status; and the session label in the footer.", "types": "./types/index.d.ts" }

@@ -1,18 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 
-import { countChecks, githubUrl, label, orderPorts, parseColour, parseCwds, parseListeners, parsePr, repoName, usageColour, vscodeUrl } from './register'
+import { checkBar, compareUrl, countChecks, githubUrl, label, orderPorts, parseColour, parseCwds, parseListeners, parsePr, vscodeUrl } from './register'
 
-const BAND = { plugin: 'repo-bar', surface: 'terminal', component: 'AbovePrompt' } as const
 const MODES = { plugin: 'repo-bar', surface: 'terminal', component: 'SessionMode' } as const
-const band = {
-  hasSurvey: false,
-  isCollapsed: false,
-  isWorking: false,
-  maxRows: 10,
-  bodyColumns: 120,
-  scroll: { top: 0, bodyRows: 10, rows: 1 },
-  view: {},
-}
 const PANE = {
   plugin: 'repo-bar',
   surface: 'terminal',
@@ -22,29 +12,26 @@ const PANE = {
 } as const
 const worktree = { root: '/r/.claude/worktrees/x', branch: 'x', isWorktree: true, github: 'https://github.com/o/r' }
 
-const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], limits: [], pr: null }
+const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], pr: null }
 const seed = (values: Record<string, unknown>) => (_: unknown, e: { key: string }) => ({
   value: { value: { ...DEFAULTS, ...values }[e.key], version: 1 },
 })
 
-test('the pane holds the links, ports and subscription usage', async ($, on) => {
-  on('state.get', seed({ repo: worktree, ports: [5173], limits: [{ label: '5h', percent: 38, resets: '21:10' }] }))
+test('the pane holds the repo links and dev servers', async ($, on) => {
+  on('state.get', seed({ repo: worktree, ports: [5173] }))
   const ui = await $.ui.mount(PANE)
 
-  expect(await ui.find({ type: 'Link', text: /code/ })).toBeDefined()
-  expect((await ui.find({ type: 'Link', text: /GitHub/ }))?.props.href).toBe('https://github.com/o/r')
+  expect((await ui.find({ type: 'Link', text: /Open in VS Code/ }))?.props.href).toBe('vscode://file/r/.claude/worktrees/x')
+  expect((await ui.find({ type: 'Link', text: /View repo on GitHub/ }))?.props.href).toBe('https://github.com/o/r')
   expect((await ui.find({ type: 'Link', text: /:5173/ }))?.props.href).toBe('http://localhost:5173')
-  expect(await ui.find({ type: 'Text', text: /38%/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /resets 21:10/ })).toBeDefined()
   await ui.unmount()
 })
 
-test('outside a repo the pane still shows subscription usage', async ($, on) => {
-  on('state.get', seed({ limits: [{ label: '7d', percent: 90, resets: '' }] }))
+test('outside a repo the pane says so', async ($, on) => {
+  on('state.get', seed({}))
   const ui = await $.ui.mount(PANE)
 
   expect(await ui.find({ type: 'Text', text: /Not in a git repository/ })).toBeDefined()
-  expect((await ui.find({ type: 'Text', text: /90%/ }))?.props.color).toBe('red')
   await ui.unmount()
 })
 
@@ -74,11 +61,11 @@ test('with no SESSION_LABEL there is no badge', async ($, on) => {
   await ui.unmount()
 })
 
-test('a worktree session gets a remove button above the prompt', async ($, on) => {
+test('a worktree session gets a remove button in the pane', async ($, on) => {
   on('state.get', seed({ repo: worktree }))
   const prompts: string[] = []
   on('prompt.submit', (_, e) => (prompts.push(e.text), { drop: 'test' }))
-  const ui = await $.ui.mount({ ...BAND, props: band })
+  const ui = await $.ui.mount(PANE)
 
   await ui.press({ key: 'remove-worktree' })
   expect(prompts).toEqual(['Remove the worktree'])
@@ -87,9 +74,10 @@ test('a worktree session gets a remove button above the prompt', async ($, on) =
 
 test('the main checkout has no remove button', async ($, on) => {
   on('state.get', seed({ repo: { ...worktree, isWorktree: false } }))
-  const ui = await $.ui.mount({ ...BAND, props: band })
+  const ui = await $.ui.mount(PANE)
 
-  expect(await ui.find({ type: 'Button' })).toBeUndefined()
+  expect(await ui.find({ type: 'Button', key: 'remove-worktree' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Worktree/ })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -117,10 +105,9 @@ test('links and colours', () => {
   expect(parseColour('#1E2A5E')).toBe('#1e2a5e')
   expect(parseColour('indigo')).toBeUndefined()
   expect(parseColour('#123')).toBeUndefined()
-  expect([usageColour(10), usageColour(60), usageColour(90)]).toEqual(['green', 'yellow', 'red'])
 })
 
-test('the pane shows the repo, branch, worktree and PR', async ($, on) => {
+test('the pane shows the PR status and opens it on GitHub', async ($, on) => {
   const pr = {
     number: 7,
     title: 'Add a pane',
@@ -128,25 +115,34 @@ test('the pane shows the repo, branch, worktree and PR', async ($, on) => {
     state: 'OPEN',
     review: 'CHANGES_REQUESTED',
     checks: { passed: 3, failed: 1, pending: 0 },
+    failing: ['lint'],
     comments: 2,
+    additions: 40,
+    deletions: 5,
+    files: 3,
+    merge: 'BLOCKED',
   }
-  on('state.get', seed({ repo: worktree, pr }))
+  on('state.get', seed({ repo: worktree, pr: { shape: 'pr-2', value: pr } }))
   const ui = await $.ui.mount(PANE)
 
-  expect(await ui.find({ type: 'Text', text: /^r$/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: / x$/ })).toBeDefined()
-  expect((await ui.find({ type: 'Link', text: /#7 Add a pane/ }))?.props.href).toBe(pr.url)
+  expect(await ui.find({ type: 'Text', text: /Worktree x/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: / x $/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: / Open / })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Add a pane/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /Changes requested/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /✗ 1/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /✗ lint/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Blocked/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /● / })).toBeUndefined()
+  expect((await ui.find({ type: 'Link', text: /Open on GitHub/ }))?.props.href).toBe(pr.url)
   await ui.unmount()
 })
 
-test('the pane says when the branch has no PR', async ($, on) => {
+test('with no PR the pane links to creating one', async ($, on) => {
   on('state.get', seed({ repo: worktree }))
   const ui = await $.ui.mount(PANE)
 
   expect(await ui.find({ type: 'Text', text: /No PR/ })).toBeDefined()
+  expect((await ui.find({ type: 'Link', text: /Create a PR/ }))?.props.href).toBe('https://github.com/o/r/compare/x?expand=1')
   await ui.unmount()
 })
 
@@ -159,11 +155,15 @@ test('gh pr view output becomes a PR summary', () => {
     isDraft: true,
     reviewDecision: '',
     comments: [{}, {}],
+    additions: 10,
+    deletions: 2,
+    changedFiles: 4,
+    mergeStateStatus: 'CLEAN',
     statusCheckRollup: [
-      { status: 'COMPLETED', conclusion: 'SUCCESS' },
-      { status: 'IN_PROGRESS', conclusion: '' },
-      { state: 'FAILURE' },
-      { state: 'PENDING' },
+      { name: 'build', conclusion: 'SUCCESS' },
+      { name: 'test', conclusion: '' },
+      { context: 'ci/lint', state: 'FAILURE' },
+      { context: 'ci/deploy', state: 'PENDING' },
     ],
   })
   expect(parsePr(output)).toEqual({
@@ -173,14 +173,35 @@ test('gh pr view output becomes a PR summary', () => {
     state: 'DRAFT',
     review: '',
     checks: { passed: 1, failed: 1, pending: 2 },
+    failing: ['ci/lint'],
     comments: 2,
+    additions: 10,
+    deletions: 2,
+    files: 4,
+    merge: '',
   })
   expect(parsePr('not json')).toBeNull()
   expect(countChecks([])).toEqual({ passed: 0, failed: 0, pending: 0 })
 })
 
 test('names and labels', () => {
-  expect(repoName(worktree)).toBe('r')
-  expect(repoName({ ...worktree, github: null })).toBe('r')
   expect(label('REVIEW_REQUIRED')).toBe('Review required')
+  expect(compareUrl({ ...worktree, branch: 'a/b' })).toBe('https://github.com/o/r/compare/a%2Fb?expand=1')
+  expect(compareUrl({ ...worktree, github: null })).toBeNull()
+})
+
+test('the checks bar keeps every outcome visible', () => {
+  expect(checkBar({ passed: 0, failed: 0, pending: 0 })).toEqual([])
+  expect(checkBar({ passed: 99, failed: 1, pending: 0 }, 10)).toEqual([
+    { colour: 'green', cells: 9 },
+    { colour: 'red', cells: 1 },
+  ])
+})
+
+test('a PR stored before the status fields is declined', async ($, on) => {
+  on('state.get', seed({ repo: worktree, pr: { number: 7, title: 'Old', url: 'u', state: 'OPEN' } }))
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Text', text: /No PR/ })).toBeDefined()
+  await ui.unmount()
 })
