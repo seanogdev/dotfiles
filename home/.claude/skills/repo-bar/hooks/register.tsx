@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Hook, Register, VcsChange, VcsDiffFile } from 'claude-code'
 
-import type { Change, Checks, Pr, Repo } from '../types'
+import type { Change, ChangeStatus, Checks, Pr, Repo } from '../types'
 
 type Api = Parameters<Hook<'session.start'>>[0]
 
@@ -19,8 +19,8 @@ const PASSED = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED'])
 
 const MAX_FAILING = 3
 const MAX_CHANGES = 6
-const STATUS_COLOURS: Record<string, string> = { M: 'yellow', A: 'green', '?': 'green', D: 'red', R: 'cyan', U: 'red' }
-const STATE_LETTERS: Record<VcsChange['state'], string> = { modified: 'M', added: 'A', deleted: 'D', untracked: '?', conflict: 'U' }
+const STATUS_COLOURS: Record<ChangeStatus, string> = { M: 'yellow', A: 'green', '?': 'green', D: 'red', R: 'cyan', U: 'red' }
+const STATE_LETTERS: Record<VcsChange['state'], ChangeStatus> = { modified: 'M', added: 'A', deleted: 'D', untracked: '?', conflict: 'U' }
 const LABEL_TEXT = '#d8e0ff'
 const BAR_WIDTH = 24
 const STATE_COLOURS: Record<string, string> = { OPEN: 'green', DRAFT: 'gray', MERGED: 'magenta', CLOSED: 'red' }
@@ -159,7 +159,7 @@ export const toChanges = (files: readonly VcsDiffFile[], states: readonly VcsCha
   }))
 }
 
-export const statusColour = (status: string) => STATUS_COLOURS[status] ?? 'white'
+export const statusColour = (status: ChangeStatus) => STATUS_COLOURS[status]
 
 async function readRepo($: Api): Promise<Repo | null> {
   const git = async (...args: string[]) => {

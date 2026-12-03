@@ -1,5 +1,6 @@
 export type Repo = { root: string; branch: string; isWorktree: boolean; github: string | null }
-export type Change = { path: string; status: string; added: number; removed: number }
+export type ChangeStatus = 'M' | 'A' | 'D' | '?' | 'R' | 'U'
+export type Change = { path: string; status: ChangeStatus; added: number; removed: number }
 export type Checks = { passed: number; failed: number; pending: number }
 export type Pr = {
   number: number
