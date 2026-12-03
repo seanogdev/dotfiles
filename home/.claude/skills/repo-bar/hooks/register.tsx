@@ -41,23 +41,32 @@ const MERGES: Record<string, { text: string; colour: string }> = {
 const IGNORED_COMMANDS = /^(claude|agent-browser|Google Chrome|Chromium|chrome-headless-shell)/i
 const MAX_PORTS = 3
 const SKILLS = [
-  { command: 'ship', label: '󰑮 Ship', busy: '󰑮 Shipping…' },
-  { command: 'address-pr', label: '󰍪 Address PR', busy: '󰍪 Addressing PR…' },
-  { command: 'resolve-conflicts', label: '⇄ Resolve conflicts', busy: '⇄ Resolving conflicts…' },
-  { command: 'worktree-cleanup', label: '󰆴 Clean up worktree', busy: '󰆴 Cleaning up worktree…' },
+  { command: 'ship', label: '󰑮 Ship', busy: '󰑮 Shipping…', isShown: () => true },
+  {
+    command: 'address-pr',
+    label: '󰍪 Address PR',
+    busy: '󰍪 Addressing PR…',
+    isShown: (_: Repo, open: Pr | null) => open?.state === 'OPEN' || open?.state === 'DRAFT',
+  },
+  {
+    command: 'resolve-conflicts',
+    label: '⇄ Resolve conflicts',
+    busy: '⇄ Resolving conflicts…',
+    isShown: (_: Repo, open: Pr | null) => !!open && open.state !== 'MERGED' && open.state !== 'CLOSED',
+  },
+  {
+    command: 'worktree-cleanup',
+    label: '󰆴 Clean up worktree',
+    busy: '󰆴 Cleaning up worktree…',
+    isShown: (current: Repo) => current.isWorktree,
+  },
 ] as const
 const DIFFTOOL_MS = 600_000
 
 export const parseColour = (value: string | undefined) =>
   /^#[0-9a-f]{6}$/i.test(value?.trim() ?? '') ? value!.trim().toLowerCase() : undefined
 
-export const actions = (current: Repo, open: Pr | null) =>
-  [
-    { ...SKILLS[0], isShown: true },
-    { ...SKILLS[1], isShown: open?.state === 'OPEN' || open?.state === 'DRAFT' },
-    { ...SKILLS[2], isShown: !!open && open.state !== 'MERGED' && open.state !== 'CLOSED' },
-    { ...SKILLS[3], isShown: current.isWorktree },
-  ].filter(action => action.isShown)
+export const actions = (current: Repo, open: Pr | null) => SKILLS.filter(skill => skill.isShown(current, open))
 
 export const githubUrl = (remote: string) => {
   const slug = /github\.com[:/](.+?)(?:\.git)?\/?$/.exec(remote.trim())?.[1]
