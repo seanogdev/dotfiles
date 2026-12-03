@@ -36,7 +36,7 @@ const MERGES: Record<string, { text: string; colour: string }> = {
   BEHIND: { text: 'Behind the base branch', colour: 'yellow' },
   DIRTY: { text: 'Merge conflicts', colour: 'red' },
 }
-const IGNORED_COMMANDS = /^(agent-browser|Google Chrome for Testing)/
+const IGNORED_COMMANDS = /^(claude|agent-browser|Google Chrome|Chromium|chrome-headless-shell)/i
 const MAX_PORTS = 3
 
 export const parseColour = (value: string | undefined) =>

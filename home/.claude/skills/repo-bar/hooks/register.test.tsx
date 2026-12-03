@@ -83,6 +83,11 @@ test('only a six-digit hex colour counts', () => {
   expect(parseColour(undefined)).toBeUndefined()
 })
 
+test('Claude sessions and agent browsers are not dev servers', () => {
+  const output = ['p1', 'cclaude', 'n127.0.0.1:57019', 'p2', 'cChromium', 'n*:9222', 'p3', 'cchrome-headless-shell', 'n*:9223', 'p4', 'cvite', 'n*:5173'].join('\n')
+  expect(parseListeners(output)).toEqual([{ pid: '4', port: 5173 }])
+})
+
 test('lsof listeners skip the browser tools and repeats', () => {
   const output = ['p1', 'cvite', 'n*:5173', 'n[::1]:5173', 'p2', 'cagent-browser', 'n*:9222', 'p3', 'cnode', 'n127.0.0.1:53'].join('\n')
   expect(parseListeners(output)).toEqual([
