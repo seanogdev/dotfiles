@@ -1,13 +1,19 @@
 import { atom, read, update } from 'claude-code'
 import type { Hook, Register, SessionRateLimit } from 'claude-code'
 
-import type { Limit, Repo } from '../types'
+import type { Checks, Limit, Pr, Repo } from '../types'
 
 type Api = Parameters<Hook<'session.start'>>[0]
 
 const repo = atom({ plugin: 'repo-bar', key: 'repo' } as const, null)
 const ports = atom({ plugin: 'repo-bar', key: 'ports' } as const, [])
 const limits = atom({ plugin: 'repo-bar', key: 'limits' } as const, [])
+const pr = atom({ plugin: 'repo-bar', key: 'pr' } as const, null)
+
+const PANE = 'session'
+const PR_FIELDS = 'number,title,url,state,isDraft,reviewDecision,statusCheckRollup,comments'
+const FAILED = new Set(['FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'])
+const PASSED = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED'])
 
 const WINDOWS: Record<string, { label: string; format: string }> = {
   five_hour: { label: '5h', format: '+%H:%M' },
@@ -62,6 +68,42 @@ export const orderPorts = (found: number[]) => {
   return [...unique.filter(isDev), ...unique.filter(port => !isDev(port))].slice(0, MAX_PORTS)
 }
 
+type Check = { status?: string | null; conclusion?: string | null; state?: string | null }
+
+export const countChecks = (rollup: Check[]): Checks => {
+  const outcomes = rollup.map(check => check.conclusion || check.state || '')
+  return {
+    passed: outcomes.filter(outcome => PASSED.has(outcome)).length,
+    failed: outcomes.filter(outcome => FAILED.has(outcome)).length,
+    pending: outcomes.filter(outcome => !PASSED.has(outcome) && !FAILED.has(outcome)).length,
+  }
+}
+
+export const parsePr = (output: string): Pr | null => {
+  try {
+    const raw = JSON.parse(output)
+    return {
+      number: raw.number,
+      title: raw.title,
+      url: raw.url,
+      state: raw.isDraft && raw.state === 'OPEN' ? 'DRAFT' : raw.state,
+      review: raw.reviewDecision ?? '',
+      checks: countChecks(raw.statusCheckRollup ?? []),
+      comments: raw.comments?.length ?? 0,
+    }
+  } catch {
+    return null
+  }
+}
+
+export const label = (value: string) => value.charAt(0) + value.slice(1).toLowerCase().replaceAll('_', ' ')
+
+export const stateColour = (state: string) =>
+  ({ OPEN: 'green', DRAFT: 'gray', MERGED: 'magenta', CLOSED: 'red' })[state] ?? 'white'
+
+export const repoName = (current: Repo) =>
+  current.github?.split('/').at(-1) ?? current.root.split('/.claude/worktrees/')[0]!.split('/').at(-1)!
+
 async function readRepo($: Api): Promise<Repo | null> {
   const git = async (...args: string[]) => {
     const { exitCode, stdout } = await $.process.run(['git', '--no-optional-locks', ...args])
@@ -104,18 +146,40 @@ async function readLimits($: Api, rateLimits: SessionRateLimit[]): Promise<Limit
   )
 }
 
+async function readPr($: Api, current: Repo): Promise<Pr | null> {
+  if (!current.github || !current.branch) return null
+  const { exitCode, stdout } = await $.process.run(['gh', 'pr', 'view', '--json', PR_FIELDS], {
+    cwd: current.root,
+    timeoutMs: 15000,
+  })
+  return exitCode === 0 ? parsePr(stdout) : null
+}
+
 async function refresh($: Api) {
   const current = await readRepo($)
-  const found = current ? await readPorts($, current.root) : []
+  const [found, open] = current ? await Promise.all([readPorts($, current.root), readPr($, current)]) : [[], null]
   await update($, repo, () => current)
   await update($, ports, () => found)
+  await update($, pr, () => open)
+}
+
+async function openPane($: Api) {
+  const session = (await $.env.get('SESSION_LABEL'))?.trim()
+  return $.ui.open({ id: PANE, title: session ? `${session} session` : 'Session' })
 }
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const result = await next(e)
+    await $.command.register({ name: 'session-pane', description: 'Show the repo, branch and PR of this session in a pane' })
+    void openPane($)
     await refresh($)
     return result
+  })
+
+  on('command.run', { command: 'session-pane' }, async $ => {
+    await openPane($)
+    return { text: 'Session pane opened.' }
   })
 
   on('turn.complete', async ($, e, next) => {
@@ -185,6 +249,39 @@ export const register: Register = on => {
         label={e.props.isWorking ? 'Remove worktree after this turn' : 'Remove worktree'}
         onPress={() => void $.prompt.submit({ text: 'Remove the worktree' })}
       />
+    )
+  })
+
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const { Box, Button, Link, Text } = $.ui.resolve(e)
+    const [current, open] = await Promise.all([read($, repo), read($, pr)])
+
+    if (!current) return <Text dimColor>Not in a git repository.</Text>
+
+    return (
+      <Box flexDirection="column" gap={1}>
+        <Box flexDirection="column">
+          <Text bold>{repoName(current)}</Text>
+          <Text color="cyan">{` ${current.branch || 'detached'}`}</Text>
+          {current.isWorktree && <Text dimColor>{`󰙅 ${current.root.split('/').at(-1)}`}</Text>}
+        </Box>
+        {open ? (
+          <Box flexDirection="column">
+            <Link href={open.url} label={`#${open.number} ${open.title}`} />
+            <Text color={stateColour(open.state)}>{label(open.state)}</Text>
+            {open.review && <Text dimColor>{label(open.review)}</Text>}
+            <Box gap={1}>
+              {open.checks.passed > 0 && <Text color="green">{`✓ ${open.checks.passed}`}</Text>}
+              {open.checks.failed > 0 && <Text color="red">{`✗ ${open.checks.failed}`}</Text>}
+              {open.checks.pending > 0 && <Text color="yellow">{`● ${open.checks.pending}`}</Text>}
+              {open.comments > 0 && <Text dimColor>{`󰍪 ${open.comments}`}</Text>}
+            </Box>
+          </Box>
+        ) : (
+          <Text dimColor>No PR for this branch.</Text>
+        )}
+        <Button key="refresh" label="Refresh" onPress={() => void refresh($)} />
+      </Box>
     )
   })
 }
