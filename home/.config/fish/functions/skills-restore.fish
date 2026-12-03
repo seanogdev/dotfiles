@@ -1,25 +1,27 @@
-function skills-restore --description "Sync ~/.agents/skills/ with \$HOME/.Skillfile and symlink into ~/.claude/skills/"
+function skills-restore --description "Sync ~/.agents/skills/ with the gh skill lock file and symlink into ~/.claude/skills/"
     if contains -- -h $argv; or contains -- --help $argv
         echo "usage: skills-restore"
-        echo "Reinstalls every skill listed in \$HOME/.Skillfile and removes gh-skill-installed skills that it does not list."
+        echo "Reinstalls every skill in ~/.agents/.skill-lock.json and removes gh-skill-installed skills that it does not list."
         return 0
     end
-    set -l infile $HOME/.Skillfile
+    set -l infile $HOME/.agents/.skill-lock.json
     set -l agents_dir $HOME/.agents/skills
     set -l claude_dir $HOME/.claude/skills
     test -f $infile; or begin
-        echo "No $infile — run skills-backup first" >&2
+        echo "No $infile — stow the dotfiles first" >&2
         return 1
     end
     mkdir -p $agents_dir $claude_dir
+    # Read every row first: each install rewrites the lock file.
+    set -l rows (jq -r '.skills[] | select(.sourceType == "github") | [.source, (.skillPath | rtrimstr("/SKILL.md")), (.pinnedRef // "")] | @tsv' $infile)
+    or return 1
     set -l names
-    for line in (cat $infile)
-        test -z "$line"; and continue
-        set -l parts (string split ' ' -- $line)
+    for row in $rows
+        set -l parts (string split \t -- $row)
         set -l name (basename $parts[2])
         set -a names $name
         set -l pin
-        set -q parts[3]; and set pin --pin $parts[3]
+        test -n "$parts[3]"; and set pin --pin $parts[3]
         set -l src $agents_dir/$name
         # Install fresh, then swap it in: --force keeps files the new version no longer has.
         set -l tmp (mktemp -d)

@@ -40,7 +40,7 @@ Two things are not in the repo and need doing by hand afterwards:
 
 - The private files and skills live in the iCloud Store at
   `~/Library/Mobile Documents/com~apple~CloudDocs/Code/dotfiles/`. Run `stow-icloud`.
-- The managed skills from `.Skillfile`. Run `skills-restore`.
+- The managed skills in `~/.agents/.skill-lock.json`. Run `skills-restore`.
 
 ## Skills
 
@@ -49,10 +49,10 @@ Two personal skills live at `home/.agents/skills/<name>/SKILL.md` in this repo: 
 and layout — so they stay here rather than in a general-purpose skills repo. `home/.claude/skills/<name>`
 is a symlink to `../../.agents/skills/<name>`, stowed into `$HOME`.
 
-The rest of the personal skills (`address-review`, `prune-merged-branches`,
-`quote-clip`) live in [seanogdev/skills](https://github.com/seanogdev/skills). On this machine
-they're tracked in `.Skillfile` and installed via `gh skill`, the same as any other third-party
-skill — see the `manage-skills` skill.
+The rest of the personal skills live in [seanogdev/skills](https://github.com/seanogdev/skills).
+On this machine they're installed via `gh skill`, the same as any other third-party skill, and
+tracked in its lock file, stowed from `home/.agents/.skill-lock.json` — see the `manage-skills`
+skill.
 
 ## Pulling changes onto a machine that already has the repo
 

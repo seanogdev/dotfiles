@@ -3,12 +3,12 @@ function skills-install --description "Install one skill into ~/.agents/skills/ 
     set -l claude_dir $HOME/.claude/skills
     if contains -- -h $argv; or contains -- --help $argv
         echo "usage: skills-install <owner/repo> <skill-path> [pin]"
-        echo "skill-path is the exact repo path, as in .Skillfile. pin is a tag or commit SHA."
+        echo "skill-path is the exact repo path, as in the lock file's skillPath, without /SKILL.md. pin is a tag or commit SHA."
         return 0
     end
     if test (count $argv) -lt 2
         echo "usage: skills-install <owner/repo> <skill-path> [pin]" >&2
-        echo "skill-path is the exact repo path, as in .Skillfile. pin is a tag or commit SHA." >&2
+        echo "skill-path is the exact repo path, as in the lock file's skillPath, without /SKILL.md. pin is a tag or commit SHA." >&2
         return 1
     end
     mkdir -p $agents_dir $claude_dir
