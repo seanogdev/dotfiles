@@ -49,7 +49,7 @@ instead.
 
 ## Setup: Status Line
 
-Claude Code runs starship's `claude-code` profile (`home/.config/starship.toml`) directly, with only built-in modules: `directory`, `git_branch`, `claude_model` and `claude_context`. Starship takes the directory from the folder Claude Code runs the command in, not from the status line JSON. The editor and GitHub links, dev-server ports and rate limits are in the `repo-bar` mod (`home/.claude/skills/repo-bar`): starship has no rate-limit module, and the mod can draw links and buttons in a row of their own.
+Claude Code runs starship's `claude-code` profile (`home/.config/starship.toml`) directly, with only built-in modules: `directory`, `git_branch`, `claude_model` and `claude_context`. Starship takes the directory from the folder Claude Code runs the command in, not from the status line JSON. The status line holds only context. The editor and GitHub links, dev-server ports, PR and subscription usage are in the session pane of the `repo-bar` mod (`home/.claude/skills/repo-bar`): starship has no rate-limit module, and a pane stays in view as the transcript scrolls.
 
 - **Claude Code**: `~/.claude/settings.json` is not in this repo. Set `statusLine.command` to `STARSHIP_SHELL= /opt/homebrew/bin/starship statusline claude-code`.
 
