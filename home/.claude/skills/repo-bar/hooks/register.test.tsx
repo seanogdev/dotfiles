@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { actions, checkBar, toChanges, compareUrl, countChecks, difftool, githubUrl, parseColour, label, orderPorts, parseCwds, parseListeners, parsePr, vscodeUrl } from './register'
+import { actions, checkBar, toChanges, countChecks, difftool, githubUrl, parseColour, label, orderPorts, parseCwds, parseListeners, parsePr, vscodeUrl } from './register'
 
 const PANE = {
   plugin: 'repo-bar',
@@ -142,13 +142,12 @@ test('the pane shows the PR status and opens it on GitHub', async ($, on) => {
   await ui.unmount()
 })
 
-test('with no PR the pane links to creating one', async ($, on) => {
+test('with no PR the pane says so', async ($, on) => {
   on('env.get', noEnv)
   on('state.get', seed({ repo: worktree }))
   const ui = await $.ui.mount(PANE)
 
   expect(await ui.find({ type: 'Text', text: /No PR/ })).toBeDefined()
-  expect((await ui.find({ type: 'Link', text: /Create a PR/ }))?.props.href).toBe('https://github.com/o/r/compare/x?expand=1')
   await ui.unmount()
 })
 
@@ -192,8 +191,6 @@ test('gh pr view output becomes a PR summary', () => {
 
 test('names and labels', () => {
   expect(label('REVIEW_REQUIRED')).toBe('Review required')
-  expect(compareUrl({ ...worktree, branch: 'a/b' })).toBe('https://github.com/o/r/compare/a%2Fb?expand=1')
-  expect(compareUrl({ ...worktree, github: null })).toBeNull()
 })
 
 test('the checks bar keeps every outcome visible', () => {

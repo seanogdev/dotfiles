@@ -153,9 +153,6 @@ export const checkBar = (checks: Checks, width = BAR_WIDTH) => {
   ].filter(part => part.cells > 0)
 }
 
-export const compareUrl = (current: Repo) =>
-  current.github && current.branch ? `${current.github}/compare/${encodeURIComponent(current.branch)}?expand=1` : null
-
 export const toChanges = (files: readonly VcsDiffFile[], states: readonly VcsChange[]): Change[] => {
   const byPath = new Map(states.map(change => [change.path, change.state]))
   return files.map(file => ({
@@ -321,7 +318,6 @@ export const register: Register = on => {
 
     const review = open && REVIEWS[open.review]
     const merge = open && MERGES[open.merge]
-    const create = compareUrl(current)
 
     return (
       <Box flexDirection="column" rowGap={1}>
@@ -406,7 +402,6 @@ export const register: Register = on => {
         ) : (
           <Box flexDirection="column" borderStyle="round" borderColor="gray" paddingX={1}>
             <Text dimColor>No PR for this branch.</Text>
-            {create && <Link href={create} label="󰊤 Create a PR on GitHub ↗" />}
           </Box>
         )}
         <Box flexDirection="column" borderStyle="round" borderColor="magenta" paddingX={1}>
