@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { actions, checkBar, compareUrl, countChecks, githubUrl, parseColour, label, orderPorts, parseCwds, parseListeners, parsePr, vscodeUrl } from './register'
+import { actions, checkBar, parseChanges, compareUrl, countChecks, githubUrl, parseColour, label, orderPorts, parseCwds, parseListeners, parsePr, vscodeUrl } from './register'
 
 const PANE = {
   plugin: 'repo-bar',
@@ -11,7 +11,7 @@ const PANE = {
 } as const
 const worktree = { root: '/r/.claude/worktrees/x', branch: 'x', isWorktree: true, github: 'https://github.com/o/r' }
 
-const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], pr: null }
+const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], changes: [], pr: null }
 const noEnv = () => ({ value: undefined })
 const seed = (values: Record<string, unknown>) => (_: unknown, e: { key: string }) => ({
   value: { value: { ...DEFAULTS, ...values }[e.key], version: 1 },
@@ -232,4 +232,52 @@ test('the pane is titled with SESSION_LABEL', async ($, on) => {
 
   await $.command.run({ command: 'session-pane', args: '' })
   expect(opened[0]?.title).toBe('Work')
+})
+
+test('the pane lists uncommitted changes with their line counts', async ($, on) => {
+  on('env.get', noEnv)
+  const edited = Array.from({ length: 8 }, (_, i) => ({ path: `src/f${i}.ts`, status: 'M', added: 2, removed: 1 }))
+  on('state.get', seed({ repo: worktree, changes: edited }))
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Text', text: /8 uncommitted/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^\+16$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'src/f5.ts' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'src/f6.ts' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /\+2 more/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('the change totals open the diff panel', async ($, on) => {
+  on('env.get', noEnv)
+  on('state.get', seed({ repo: worktree, changes: [{ path: 'a.ts', status: 'M', added: 1, removed: 0 }] }))
+  const commands: string[] = []
+  on('command.run', (_, e) => (commands.push(e.command), { text: '' }))
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'open-diff' })
+  expect(commands).toEqual(['diff'])
+  await ui.unmount()
+})
+
+test('a clean tree has no changes card', async ($, on) => {
+  on('env.get', noEnv)
+  on('state.get', seed({ repo: worktree }))
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Text', text: /uncommitted/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('git status and numstat become changes', () => {
+  const porcelain = [' M a.ts', 'A  b.ts', '?? new.md', 'R  old.ts -> c.ts', ' D gone.ts'].join('\n')
+  const numstat = ['3\t1\ta.ts', '5\t0\tb.ts', '1\t1\t{old.ts => c.ts}', '0\t4\tgone.ts', '-\t-\timg.png'].join('\n')
+  expect(parseChanges(porcelain, numstat)).toEqual([
+    { path: 'a.ts', status: 'M', added: 3, removed: 1 },
+    { path: 'b.ts', status: 'A', added: 5, removed: 0 },
+    { path: 'new.md', status: '?', added: 0, removed: 0 },
+    { path: 'c.ts', status: 'R', added: 1, removed: 1 },
+    { path: 'gone.ts', status: 'D', added: 0, removed: 4 },
+  ])
+  expect(parseChanges('', '')).toEqual([])
 })

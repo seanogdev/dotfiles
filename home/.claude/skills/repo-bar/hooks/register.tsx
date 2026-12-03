@@ -1,12 +1,13 @@
 import { atom, read, update } from 'claude-code'
 import type { Hook, Register } from 'claude-code'
 
-import type { Checks, Pr, Repo } from '../types'
+import type { Change, Checks, Pr, Repo } from '../types'
 
 type Api = Parameters<Hook<'session.start'>>[0]
 
 const repo = atom({ plugin: 'repo-bar', key: 'repo' } as const, null)
 const ports = atom({ plugin: 'repo-bar', key: 'ports' } as const, [])
+const changes = atom({ plugin: 'repo-bar', key: 'changes' } as const, [])
 const pr = atom({ plugin: 'repo-bar', key: 'pr' } as const, null, { shape: 'pr-2' })
 
 const PANE = 'session'
@@ -17,6 +18,8 @@ const FAILED = new Set(['FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT', 'ACTION_RE
 const PASSED = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED'])
 
 const MAX_FAILING = 3
+const MAX_CHANGES = 6
+const STATUS_COLOURS: Record<string, string> = { M: 'yellow', A: 'green', '?': 'green', D: 'red', R: 'cyan' }
 const LABEL_TEXT = '#d8e0ff'
 const BAR_WIDTH = 24
 const STATE_COLOURS: Record<string, string> = { OPEN: 'green', DRAFT: 'gray', MERGED: 'magenta', CLOSED: 'red' }
@@ -145,6 +148,26 @@ export const checkBar = (checks: Checks, width = BAR_WIDTH) => {
 export const compareUrl = (current: Repo) =>
   current.github && current.branch ? `${current.github}/compare/${encodeURIComponent(current.branch)}?expand=1` : null
 
+export const parseChanges = (porcelain: string, numstat: string): Change[] => {
+  const counts = new Map<string, { added: number; removed: number }>()
+  for (const line of numstat.split('\n').filter(Boolean)) {
+    const [added = '', removed = '', ...rest] = line.split('\t')
+    const path = rest.join('\t').replace(/^.*\{.* => (.*)\}(.*)$/, '$1$2').replace(/^.* => /, '')
+    counts.set(path, { added: Number(added) || 0, removed: Number(removed) || 0 })
+  }
+  return porcelain
+    .split('\n')
+    .filter(line => line.length > 3)
+    .map(line => {
+      const code = line.slice(0, 2)
+      const path = line.slice(3).replace(/^.* -> /, '')
+      const status = code === '??' ? '?' : (code.trim()[0] ?? 'M')
+      return { path, status, ...(counts.get(path) ?? { added: 0, removed: 0 }) }
+    })
+}
+
+export const statusColour = (status: string) => STATUS_COLOURS[status] ?? 'white'
+
 async function readRepo($: Api): Promise<Repo | null> {
   const git = async (...args: string[]) => {
     const { exitCode, stdout } = await $.process.run(['git', '--no-optional-locks', ...args])
@@ -184,11 +207,22 @@ async function readPr($: Api, current: Repo): Promise<Pr | null> {
   return exitCode === 0 ? parsePr(stdout) : null
 }
 
+async function readChanges($: Api, root: string): Promise<Change[]> {
+  const [status, numstat] = await Promise.all([
+    $.process.run(['git', '--no-optional-locks', 'status', '--porcelain=v1', '-uall'], { cwd: root }),
+    $.process.run(['git', '--no-optional-locks', 'diff', '--numstat', 'HEAD'], { cwd: root }),
+  ])
+  return status.exitCode === 0 ? parseChanges(status.stdout, numstat.exitCode === 0 ? numstat.stdout : '') : []
+}
+
 async function refresh($: Api) {
   const current = await readRepo($)
-  const [found, open] = current ? await Promise.all([readPorts($, current.root), readPr($, current)]) : [[], null]
+  const [found, edited, open] = current
+    ? await Promise.all([readPorts($, current.root), readChanges($, current.root), readPr($, current)])
+    : [[], [], null]
   await update($, repo, () => current)
   await update($, ports, () => found)
+  await update($, changes, () => edited)
   await update($, pr, () => open)
 }
 
@@ -232,9 +266,10 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Link, Text } = $.ui.resolve(e)
-    const [current, listening, open, colour, name] = await Promise.all([
+    const [current, listening, edited, open, colour, name] = await Promise.all([
       read($, repo),
       read($, ports),
+      read($, changes),
       read($, pr),
       $.env.get('SESSION_COLOUR'),
       $.env.get('SESSION_LABEL'),
@@ -278,6 +313,28 @@ export const register: Register = on => {
             </Box>
           )}
         </Box>
+        {edited.length > 0 && (
+          <Box flexDirection="column" borderStyle="round" borderColor="yellow" paddingX={1}>
+            <Box gap={2}>
+              <Text bold color="yellow">{`󰊢 ${edited.length} uncommitted`}</Text>
+              <Button key="open-diff" onPress={() => void $.command.run({ command: 'diff', args: '' })}>
+                <Text color="green">{`+${edited.reduce((sum, change) => sum + change.added, 0)}`}</Text>{' '}
+                <Text color="red">{`−${edited.reduce((sum, change) => sum + change.removed, 0)}`}</Text>
+              </Button>
+            </Box>
+            {edited.slice(0, MAX_CHANGES).map(change => (
+              <Box key={change.path} gap={1}>
+                <Text bold color={statusColour(change.status)}>{change.status}</Text>
+                <Box flexGrow={1} flexShrink={1}>
+                  <Text wrap="truncate-start">{change.path}</Text>
+                </Box>
+                {change.added > 0 && <Text color="green">{`+${change.added}`}</Text>}
+                {change.removed > 0 && <Text color="red">{`−${change.removed}`}</Text>}
+              </Box>
+            ))}
+            {edited.length > MAX_CHANGES && <Text dimColor>{`+${edited.length - MAX_CHANGES} more`}</Text>}
+          </Box>
+        )}
         {open ? (
           <Box flexDirection="column" borderStyle="round" borderColor={stateColour(open.state)} paddingX={1}>
             <Box gap={1}>

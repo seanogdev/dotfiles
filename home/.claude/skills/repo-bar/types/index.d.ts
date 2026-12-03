@@ -1,4 +1,5 @@
 export type Repo = { root: string; branch: string; isWorktree: boolean; github: string | null }
+export type Change = { path: string; status: string; added: number; removed: number }
 export type Checks = { passed: number; failed: number; pending: number }
 export type Pr = {
   number: number
@@ -17,6 +18,6 @@ export type Pr = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'repo-bar': { repo: Repo | null; ports: number[]; pr: Shaped<Pr | null> }
+    'repo-bar': { repo: Repo | null; ports: number[]; changes: Change[]; pr: Shaped<Pr | null> }
   }
 }
