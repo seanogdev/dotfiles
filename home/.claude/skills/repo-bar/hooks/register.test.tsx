@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { actions, checkBar, toChanges, countChecks, difftool, githubUrl, parseColour, label, orderPorts, parseCwds, parseListeners, parsePr, vscodeUrl } from './register'
+import { actions, checkBar, settle, toChanges, countChecks, difftool, githubUrl, parseColour, label, orderPorts, parseCwds, parseListeners, parsePr, vscodeUrl } from './register'
 
 const PANE = {
   plugin: 'repo-bar',
@@ -11,8 +11,22 @@ const PANE = {
 } as const
 const worktree = { root: '/r/.claude/worktrees/x', branch: 'x', isWorktree: true, github: 'https://github.com/o/r' }
 
-const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], changes: [], isShipping: false, pr: null }
+const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], changes: [], skills: {}, pr: null }
 const noEnv = () => ({ value: undefined })
+const store = (values: Record<string, unknown>) => {
+  const held = new Map(Object.entries({ ...DEFAULTS, ...values }).map(([key, value]) => [key, { value, version: 1 }]))
+  return {
+    held,
+    get: (_: unknown, e: { key: string }) => ({ value: held.get(e.key) }),
+    set: (_: unknown, e: { key: string; value: unknown; ifVersion?: number }) => {
+      const version = held.get(e.key)?.version ?? 0
+      if (e.ifVersion !== undefined && e.ifVersion !== version) return { value: { isSet: false, version } }
+      held.set(e.key, { value: e.value, version: version + 1 })
+      return { value: { isSet: true, version: version + 1 } }
+    },
+  }
+}
+const tick = () => new Promise(resolve => setTimeout(resolve, 0))
 const seed = (values: Record<string, unknown>) => (_: unknown, e: { key: string }) => ({
   value: { value: { ...DEFAULTS, ...values }[e.key], version: 1 },
 })
@@ -56,22 +70,42 @@ test('with no SESSION_LABEL the pane has no band', async ($, on) => {
   await ui.unmount()
 })
 
-test('a skill button runs its command', async ($, on) => {
+test('a skill button runs its command once while it is queued', async ($, on) => {
+  const state = store({ repo: worktree })
   on('env.get', noEnv)
-  on('state.get', seed({ repo: worktree }))
+  on('state.get', state.get)
+  on('state.set', state.set)
   const commands: string[] = []
-  on('command.run', (_, e) => (commands.push(e.command), { text: '' }))
+  on('command.run', (_, e) => (commands.push(e.command), new Promise(() => {})))
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'ship' })
+  await tick()
+  expect(commands).toEqual(['ship'])
+  expect(state.held.get('skills')?.value).toEqual({ ship: 'queued' })
+  await ui.press({ key: 'ship' })
+  await tick()
+  expect(commands).toEqual(['ship'])
+  await ui.unmount()
+})
+
+test('a skill that never started is no longer queued once its run ends', async ($, on) => {
+  const state = store({ repo: worktree })
+  on('env.get', noEnv)
+  on('state.get', state.get)
+  on('state.set', state.set)
+  on('command.run', () => ({ text: '' }))
   const ui = await $.ui.mount(PANE)
 
   await ui.press({ key: 'worktree-cleanup' })
-  await ui.press({ key: 'ship' })
-  expect(commands).toEqual(['worktree-cleanup', 'ship'])
+  await tick()
+  expect(state.held.get('skills')?.value).toEqual({})
   await ui.unmount()
 })
 
 test('the skills shown follow the worktree and the PR', () => {
   const keys = (repo: typeof worktree, state?: string) =>
-    actions(repo, state ? ({ state } as never) : null).map(action => action.key)
+    actions(repo, state ? ({ state } as never) : null).map(action => action.command)
   expect(keys({ ...worktree, isWorktree: false })).toEqual(['ship'])
   expect(keys(worktree, 'OPEN')).toEqual(['ship', 'address-pr', 'resolve-conflicts', 'worktree-cleanup'])
   expect(keys(worktree, 'MERGED')).toEqual(['ship', 'worktree-cleanup'])
@@ -273,7 +307,7 @@ test('a file opens its diff in the configured diff tool', async ($, on) => {
   const ui = await $.ui.mount(PANE)
 
   await ui.press({ key: 'diff:src/a.ts' })
-  await new Promise(resolve => setTimeout(resolve, 0))
+  await tick()
   expect(runs.at(-1)).toEqual({ argv: ['git', 'difftool', '--no-prompt', 'HEAD', '--', 'src/a.ts'], cwd: worktree.root })
   await ui.unmount()
 })
@@ -287,7 +321,7 @@ test('a file with no diff tool set asks for one', async ($, on) => {
   const ui = await $.ui.mount(PANE)
 
   await ui.press({ key: 'diff:src/a.ts' })
-  await new Promise(resolve => setTimeout(resolve, 0))
+  await tick()
   expect(toasts).toEqual(["Set git's diff.tool to open a file's diff."])
   await ui.unmount()
 })
@@ -328,23 +362,30 @@ test('the engine diff and status become changes', () => {
   ])
 })
 
-test('while shipping the Ship button gives way to a label', async ($, on) => {
+test('a queued or running skill shows its progress in place of its button', async ($, on) => {
   on('env.get', noEnv)
-  on('state.get', seed({ repo: worktree, isShipping: true }))
+  on('state.get', seed({ repo: worktree, skills: { ship: 'running', 'worktree-cleanup': 'queued' } }))
   const ui = await $.ui.mount(PANE)
 
   expect(await ui.find({ type: 'Button', key: 'ship' })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /Shipping/ })).toBeDefined()
-  expect(await ui.find({ type: 'Button', key: 'worktree-cleanup' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Shipping…/ })).toBeDefined()
+  expect(await ui.find({ type: 'Button', key: 'worktree-cleanup' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Cleaning up worktree…/ })).toBeDefined()
   await ui.unmount()
 })
 
-test('running /ship marks the session as shipping', async ($, on) => {
+test('running a skill marks it running', async ($, on) => {
   const writes: unknown[] = []
   on('state.get', seed({}))
   on('state.set', (_, e) => (writes.push([e.key, e.value]), { value: { version: 2 } }))
   on('command.run', () => ({ text: '' }))
 
-  await $.command.run({ command: 'ship', args: '' })
-  expect(writes).toContainEqual(['isShipping', true])
+  await $.command.run({ command: 'address-pr', args: '' })
+  expect(writes).toContainEqual(['skills', { 'address-pr': 'running' }])
+})
+
+test('a turn ends the skills that ran, leaving queued ones and a ship still watching', () => {
+  const runs = { ship: 'running', 'address-pr': 'running', 'worktree-cleanup': 'queued' } as const
+  expect(settle(runs, false)).toEqual({ 'worktree-cleanup': 'queued' })
+  expect(settle(runs, true)).toEqual({ ship: 'running', 'worktree-cleanup': 'queued' })
 })

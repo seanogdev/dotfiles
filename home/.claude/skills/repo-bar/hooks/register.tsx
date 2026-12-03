@@ -1,14 +1,14 @@
 import { atom, read, update } from 'claude-code'
 import type { Hook, Register, VcsChange, VcsDiffFile } from 'claude-code'
 
-import type { Change, ChangeStatus, Checks, Pr, Repo } from '../types'
+import type { Change, ChangeStatus, Checks, Pr, Repo, SkillRun } from '../types'
 
 type Api = Parameters<Hook<'session.start'>>[0]
 
 const repo = atom({ plugin: 'repo-bar', key: 'repo' } as const, null)
 const ports = atom({ plugin: 'repo-bar', key: 'ports' } as const, [])
 const changes = atom({ plugin: 'repo-bar', key: 'changes' } as const, [])
-const isShipping = atom({ plugin: 'repo-bar', key: 'isShipping' } as const, false)
+const skills = atom({ plugin: 'repo-bar', key: 'skills' } as const, {})
 const pr = atom({ plugin: 'repo-bar', key: 'pr' } as const, null, { shape: 'pr-2' })
 
 const PANE = 'session'
@@ -40,6 +40,12 @@ const MERGES: Record<string, { text: string; colour: string }> = {
 }
 const IGNORED_COMMANDS = /^(claude|agent-browser|Google Chrome|Chromium|chrome-headless-shell)/i
 const MAX_PORTS = 3
+const SKILLS = [
+  { command: 'ship', label: '󰑮 Ship', busy: '󰑮 Shipping…' },
+  { command: 'address-pr', label: '󰍪 Address PR', busy: '󰍪 Addressing PR…' },
+  { command: 'resolve-conflicts', label: '⇄ Resolve conflicts', busy: '⇄ Resolving conflicts…' },
+  { command: 'worktree-cleanup', label: '󰆴 Clean up worktree', busy: '󰆴 Cleaning up worktree…' },
+] as const
 const DIFFTOOL_MS = 600_000
 
 export const parseColour = (value: string | undefined) =>
@@ -47,10 +53,10 @@ export const parseColour = (value: string | undefined) =>
 
 export const actions = (current: Repo, open: Pr | null) =>
   [
-    { key: 'ship', label: '󰑮 Ship', command: 'ship', isShown: true },
-    { key: 'address-pr', label: '󰍪 Address PR', command: 'address-pr', isShown: open?.state === 'OPEN' || open?.state === 'DRAFT' },
-    { key: 'resolve-conflicts', label: '⇄ Resolve conflicts', command: 'resolve-conflicts', isShown: !!open && open.state !== 'MERGED' && open.state !== 'CLOSED' },
-    { key: 'worktree-cleanup', label: '󰆴 Clean up worktree', command: 'worktree-cleanup', isShown: current.isWorktree },
+    { ...SKILLS[0], isShown: true },
+    { ...SKILLS[1], isShown: open?.state === 'OPEN' || open?.state === 'DRAFT' },
+    { ...SKILLS[2], isShown: !!open && open.state !== 'MERGED' && open.state !== 'CLOSED' },
+    { ...SKILLS[3], isShown: current.isWorktree },
   ].filter(action => action.isShown)
 
 export const githubUrl = (remote: string) => {
@@ -226,11 +232,30 @@ async function isShipWatching($: Api, root: string) {
   return parseCwds(cwds.stdout, root).size > 0
 }
 
-async function settleShipping($: Api) {
-  if (!(await read($, isShipping))) return
+export const settle = (runs: Record<string, SkillRun>, isShipWatching: boolean) =>
+  Object.fromEntries(
+    Object.entries(runs).filter(([command, run]) => run === 'queued' || (command === 'ship' && isShipWatching)),
+  )
+
+async function settleSkills($: Api) {
+  const runs = await read($, skills)
+  if (!Object.values(runs).includes('running')) return
   const current = await read($, repo)
-  const isWatching = current ? await isShipWatching($, current.root) : false
-  if (!isWatching) await update($, isShipping, () => false)
+  const isWatching = runs.ship === 'running' && current ? await isShipWatching($, current.root) : false
+  await update($, skills, runs => settle(runs, isWatching))
+}
+
+const mark = (runs: Record<string, SkillRun>, command: string, run: SkillRun): Record<string, SkillRun> => ({ ...runs, [command]: run })
+
+async function runSkill($: Api, command: string) {
+  let isFree = false
+  await update($, skills, runs => ((isFree = !runs[command]), isFree ? mark(runs, command, 'queued') : runs))
+  if (!isFree) return
+  await $.command.run({ command, args: '' }).catch(() => undefined)
+  await update($, skills, runs => {
+    const { [command]: run, ...rest } = runs
+    return run === 'queued' ? rest : runs
+  })
 }
 
 async function refresh($: Api) {
@@ -279,22 +304,23 @@ export const register: Register = on => {
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
     await refresh($)
-    await settleShipping($)
+    await settleSkills($)
     return result
   })
 
-  on('command.run', { command: 'ship' }, async ($, e, next) => {
-    await update($, isShipping, () => true)
-    return next(e)
-  })
+  for (const { command } of SKILLS)
+    on('command.run', { command }, async ($, e, next) => {
+      await update($, skills, runs => mark(runs, command, 'running'))
+      return next(e)
+    })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Link, Text } = $.ui.resolve(e)
-    const [current, listening, edited, shipping, open, colour, name] = await Promise.all([
+    const [current, listening, edited, runs, open, colour, name] = await Promise.all([
       read($, repo),
       read($, ports),
       read($, changes),
-      read($, isShipping),
+      read($, skills),
       read($, pr),
       $.env.get('SESSION_COLOUR'),
       $.env.get('SESSION_LABEL'),
@@ -408,12 +434,12 @@ export const register: Register = on => {
           <Text bold color="magenta">Skills</Text>
           <Box columnGap={2} flexWrap="wrap">
             {actions(current, open).map(action =>
-              action.key === 'ship' && shipping ? (
-                <Text key="shipping" dimColor>
-                  󰑮 Shipping…
+              runs[action.command] ? (
+                <Text key={action.command} dimColor>
+                  {action.busy}
                 </Text>
               ) : (
-                <Button key={action.key} label={action.label} onPress={() => void $.command.run({ command: action.command, args: '' })} />
+                <Button key={action.command} label={action.label} onPress={() => void runSkill($, action.command)} />
               ),
             )}
           </Box>
