@@ -448,7 +448,7 @@ export const register: Register = on => {
             <Box flexDirection="column" marginTop={1}>
               {open && <Link href={open.url} label="󰊤 Open PR on GitHub ↗" />}
               <Link href={vscodeUrl(current.root)} label="󰨞 Open in VS Code" />
-              {tab && <Button key="tab" label={` Open in new ${tab.name} tab`} onPress={() => void openTab($, tab.argv)} />}
+              {tab && <Button key="tab" plain label={` Open in new ${tab.name} tab`} onPress={() => void openTab($, tab.argv)} />}
               {current.github && <Link href={current.github} label="󰊤 View repo on GitHub" />}
             </Box>
           </Box>
