@@ -79,17 +79,17 @@ test('Ghostty opens through AppleScript with the root as an argument', () => {
   expect(terminal('Apple_Terminal', '/r')).toBeNull()
 })
 
-test('background sessions list above the cards and open with claude attach', async ($, on) => {
-  on('env.get', (_, e) => ({ value: { TERM_PROGRAM: 'rex' }[e.name] }))
+test('sessions list above the cards and open with claude attach in a split', async ($, on) => {
+  on('env.get', (_, e) => ({ value: { TERM_PROGRAM: 'rex', REX_BLOCK: 'block:1' }[e.name] }))
   on('state.get', seed({ repo: worktree, sessions: [{ id: 'fee22539', name: 'pr feedback', cwd: '/p/lightspeed', state: 'working' }] }))
   const runs: (readonly string[])[] = []
   on('process.run', (_, e) => (runs.push(e.argv), { value: { exitCode: 0, stdout: '', stderr: '' } }))
   const ui = await $.ui.mount(PANE)
 
-  expect(await ui.find({ type: 'Text', text: /Background sessions 1/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Sessions 1/ })).toBeDefined()
   await ui.press({ key: 'attach:fee22539' })
   await tick()
-  expect(runs.at(-1)).toEqual(['rex', 'window', 'new', 'pr feedback', '-c', '/p/lightspeed', '--', 'claude', 'attach', 'fee22539'])
+  expect(runs.at(-1)).toEqual(['rex', 'split', '-b', 'block:1', '--split=right', '-c', '/p/lightspeed', '--label', 'pr feedback', '--', 'claude', 'attach', 'fee22539'])
   await ui.unmount()
 })
 
@@ -106,7 +106,7 @@ test('claude agents output keeps only the background sessions', () => {
   expect(parseSessions('not json')).toEqual([])
 })
 
-test('Ghostty attaches by typing claude attach into a new tab', () => {
+test('Ghostty attaches by typing claude attach into a split', () => {
   const argv = terminal('ghostty', '/r')!.attach({ id: 'fee22539', name: 'x', cwd: '/b', state: '' })
   expect(argv.slice(-2)).toEqual(['/b', 'claude attach fee22539\n'])
 })

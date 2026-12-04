@@ -111,14 +111,14 @@ export const terminal = (program: string | undefined, root: string, rexBin?: str
     return {
       vertical: [rex, 'split', ...anchor, '--split=right', '-c', root],
       horizontal: [rex, 'split', ...anchor, '--split=below', '-c', root],
-      attach: (session: Session) => [rex, 'window', 'new', session.name, '-c', session.cwd, '--', 'claude', 'attach', session.id],
+      attach: (session: Session) => [rex, 'split', ...anchor, '--split=right', '-c', session.cwd, '--label', session.name, '--', 'claude', 'attach', session.id],
     }
   if (program === 'ghostty')
     return {
       vertical: [...ghostty(GHOSTTY_SPLIT('right')), root],
       horizontal: [...ghostty(GHOSTTY_SPLIT('down')), root],
       attach: (session: Session) => [
-        ...ghostty('set initial input of config to item 2 of argv', 'new tab in front window with configuration config'),
+        ...ghostty('set initial input of config to item 2 of argv', GHOSTTY_SPLIT('right')),
         session.cwd,
         `claude attach ${session.id}\n`,
       ],
@@ -428,7 +428,7 @@ export const register: Register = on => {
     const shell = terminal(program, current?.root ?? '', rexBin, rexBlock)
     const others = background.length > 0 && (
       <Box flexDirection="column" borderStyle="round" borderColor="blue" paddingX={1}>
-        <Text bold color="blue">{`󰚩 Background sessions ${background.length}`}</Text>
+        <Text bold color="blue">{`󰚩 Sessions ${background.length}`}</Text>
         {background.slice(0, MAX_SESSIONS).map(other => {
           const state = sessionState(other.state)
           return (
