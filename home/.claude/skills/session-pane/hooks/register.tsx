@@ -105,15 +105,13 @@ export const terminal = (program: string | undefined, root: string, rexBin?: str
   const rex = rexBin ? `${rexBin}/rex` : 'rex'
   if (program === 'rex')
     return {
-      name: 'Rex',
-      tab: [rex, 'window', 'new', '-c', root],
-      split: [rex, 'split', ...(rexBlock ? ['-b', rexBlock] : []), '-c', root],
+      vertical: [rex, 'split', ...(rexBlock ? ['-b', rexBlock] : []), '--split=right', '-c', root],
+      horizontal: [rex, 'split', ...(rexBlock ? ['-b', rexBlock] : []), '--split=below', '-c', root],
     }
   if (program === 'ghostty')
     return {
-      name: 'Ghostty',
-      tab: [...ghostty('new tab in front window with configuration config'), root],
-      split: [...ghostty('split focused terminal of selected tab of front window direction right with configuration config'), root],
+      vertical: [...ghostty('split focused terminal of selected tab of front window direction right with configuration config'), root],
+      horizontal: [...ghostty('split focused terminal of selected tab of front window direction down with configuration config'), root],
     }
   return null
 }
@@ -465,8 +463,8 @@ export const register: Register = on => {
               <Link href={vscodeUrl(current.root)} label="󰨞 Open in VS Code" />
               {shell && (
                 <Box columnGap={2} flexWrap="wrap">
-                  <Button key="tab" plain label={`󰆍 New ${shell.name} tab`} onPress={() => void openTerminal($, shell.tab)} />
-                  <Button key="split" plain label={`󰯌 Split`} onPress={() => void openTerminal($, shell.split)} />
+                  <Button key="vertical" plain label={`󰯌 Split vertically`} onPress={() => void openTerminal($, shell.vertical)} />
+                  <Button key="horizontal" plain label={`󰯋 Split horizontally`} onPress={() => void openTerminal($, shell.horizontal)} />
                 </Box>
               )}
               {current.github && <Link href={current.github} label="󰊤 View repo on GitHub" />}
