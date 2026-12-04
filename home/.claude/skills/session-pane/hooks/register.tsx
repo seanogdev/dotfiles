@@ -405,70 +405,75 @@ export const register: Register = on => {
     const merge = open && MERGES[open.merge]
     const shell = terminal(program, current.root, rexBin, rexBlock)
     const width = cardWidth(e.props.bodyColumns, edited.length > 0 ? 3 : 2)
+    const inner = Math.max(1, width - 4)
+    const counts = open ? [open.checks.passed, open.checks.failed, open.checks.pending].filter((n, i) => i === 0 || n > 0) : []
+    const bar = open ? checkBar(open.checks, Math.max(6, inner - counts.reduce((sum, n) => sum + String(n).length + 2, 0))) : []
 
     return (
       <Box flexDirection="column" rowGap={1}>
         {session}
         <Box flexWrap="wrap" columnGap={CARD_GAP} rowGap={1}>
           <Box width={width} flexDirection="column" borderStyle="round" borderColor={open ? stateColour(open.state) : 'cyan'} paddingX={1}>
-            {current.isWorktree && <Text color="magenta">{`󰙅 Worktree ${current.root.split('/').at(-1)}`}</Text>}
             {open ? (
               <Box flexDirection="column">
-                <Box gap={1}>
-                  <Text bold color="black" backgroundColor={stateColour(open.state)}>{` ${label(open.state)} `}</Text>
-                  <Text bold>{`#${open.number}`}</Text>
+                <Box justifyContent="space-between" gap={1}>
+                  <Box gap={1}>
+                    <Text bold color="black" backgroundColor={stateColour(open.state)}>{` ${label(open.state)} `}</Text>
+                    <Text bold>{`#${open.number}`}</Text>
+                  </Box>
+                  {review && <Text color={review.colour}>{review.text}</Text>}
                 </Box>
-                <Text>{open.title}</Text>
-                {review && <Text color={review.colour}>{review.text}</Text>}
-                {checkBar(open.checks).length > 0 && (
-                  <Box flexDirection="column" marginTop={1}>
-                    <Box>
-                      {checkBar(open.checks).map(part => (
+                <Text bold>{open.title}</Text>
+                {bar.length > 0 && (
+                  <Box gap={1}>
+                    <Box flexShrink={0}>
+                      {bar.map(part => (
                         <Text key={part.colour} color={part.colour}>
                           {'━'.repeat(part.cells)}
                         </Text>
                       ))}
                     </Box>
-                    <Box gap={2}>
-                      <Text color="green">{`✓ ${open.checks.passed}`}</Text>
-                      {open.checks.failed > 0 && <Text color="red">{`✗ ${open.checks.failed}`}</Text>}
-                      {open.checks.pending > 0 && <Text color="yellow">{`● ${open.checks.pending}`}</Text>}
-                    </Box>
-                    {open.failing.slice(0, MAX_FAILING).map(name => (
-                      <Text key={name} color="red" dimColor>{`  ✗ ${name}`}</Text>
-                    ))}
+                    <Text color="green">{`✓${open.checks.passed}`}</Text>
+                    {open.checks.failed > 0 && <Text color="red">{`✗${open.checks.failed}`}</Text>}
+                    {open.checks.pending > 0 && <Text color="yellow">{`●${open.checks.pending}`}</Text>}
                   </Box>
                 )}
-                <Box gap={2} marginTop={1}>
+                {open.failing.slice(0, MAX_FAILING).map(name => (
+                  <Text key={name} color="red" dimColor wrap="truncate-end">{`  ✗ ${name}`}</Text>
+                ))}
+                <Box gap={1}>
                   <Text color="green">{`+${open.additions}`}</Text>
                   <Text color="red">{`−${open.deletions}`}</Text>
-                  <Text dimColor>{`${open.files} files`}</Text>
-                  {open.comments > 0 && <Text dimColor>{`󰍪 ${open.comments}`}</Text>}
+                  <Text dimColor>{`· ${open.files} files`}</Text>
+                  {open.comments > 0 && <Text dimColor>{`· 󰍪 ${open.comments}`}</Text>}
                 </Box>
                 {merge && <Text color={merge.colour}>{`⇄ ${merge.text}`}</Text>}
               </Box>
             ) : (
               <Text dimColor>No PR for this branch.</Text>
             )}
-            {listening.length > 0 && (
-              <Box flexDirection="column" marginTop={1}>
-                <Text color="green">󰖟 Dev servers</Text>
+            <Text dimColor>{'─'.repeat(inner)}</Text>
+            {(current.isWorktree || listening.length > 0) && (
+              <Box columnGap={1} flexWrap="wrap">
+                {current.isWorktree && <Text color="magenta">{`󰙅 ${current.root.split('/').at(-1)}`}</Text>}
+                {current.isWorktree && listening.length > 0 && <Text dimColor>·</Text>}
+                {listening.length > 0 && <Text color="green">󰖟</Text>}
                 {listening.map(port => (
-                  <Link key={String(port)} href={`http://localhost:${port}`} label={`  localhost:${port}`} />
+                  <Link key={String(port)} href={`http://localhost:${port}`} label={`localhost:${port}`} />
                 ))}
               </Box>
             )}
-            <Box flexDirection="column" marginTop={1}>
-              {open && <Link href={open.url} label="󰊤 Open PR on GitHub ↗" />}
-              <Link href={vscodeUrl(current.root)} label="󰨞 Open in VS Code" />
-              {shell && (
-                <Box columnGap={2} flexWrap="wrap">
-                  <Button key="vertical" plain label={`󰯌 Split vertically`} onPress={() => void openTerminal($, shell.vertical)} />
-                  <Button key="horizontal" plain label={`󰯋 Split horizontally`} onPress={() => void openTerminal($, shell.horizontal)} />
-                </Box>
-              )}
-              {current.github && <Link href={current.github} label="󰊤 View repo on GitHub" />}
+            <Box columnGap={2} flexWrap="wrap">
+              {open && <Link href={open.url} label="󰊤 PR ↗" />}
+              <Link href={vscodeUrl(current.root)} label="󰨞 Code" />
+              {current.github && <Link href={current.github} label="󰊤 Repo" />}
             </Box>
+            {shell && (
+              <Box columnGap={2} flexWrap="wrap">
+                <Button key="vertical" plain label="󰯌 Split V" onPress={() => void openTerminal($, shell.vertical)} />
+                <Button key="horizontal" plain label="󰯋 Split H" onPress={() => void openTerminal($, shell.horizontal)} />
+              </Box>
+            )}
           </Box>
           {edited.length > 0 && (
             <Box width={width} flexDirection="column" borderStyle="round" borderColor="yellow" paddingX={1}>

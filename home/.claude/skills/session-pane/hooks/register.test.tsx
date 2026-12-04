@@ -37,8 +37,8 @@ test('the pane holds the repo links and dev servers', async ($, on) => {
   const ui = await $.ui.mount(PANE)
 
   expect((await ui.findAll({ type: 'Link', text: /localhost/ })).length).toBe(2)
-  expect((await ui.find({ type: 'Link', text: /Open in VS Code/ }))?.props.href).toBe('vscode://file/r/.claude/worktrees/x')
-  expect((await ui.find({ type: 'Link', text: /View repo on GitHub/ }))?.props.href).toBe('https://github.com/o/r')
+  expect((await ui.find({ type: 'Link', text: /Code/ }))?.props.href).toBe('vscode://file/r/.claude/worktrees/x')
+  expect((await ui.find({ type: 'Link', text: /Repo/ }))?.props.href).toBe('https://github.com/o/r')
   expect((await ui.find({ type: 'Link', text: /localhost:5173/ }))?.props.href).toBe('http://localhost:5173')
   await ui.unmount()
 })
@@ -240,14 +240,14 @@ test('the pane shows the PR status and opens it on GitHub', async ($, on) => {
   on('state.get', seed({ repo: worktree, pr: { shape: 'pr-2', value: pr } }))
   const ui = await $.ui.mount(PANE)
 
-  expect(await ui.find({ type: 'Text', text: /Worktree x/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^󰙅 x$/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: / Open / })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /Add a pane/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /Changes requested/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /✗ lint/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /Blocked/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /● / })).toBeUndefined()
-  expect((await ui.find({ type: 'Link', text: /Open PR on GitHub/ }))?.props.href).toBe(pr.url)
+  expect((await ui.find({ type: 'Link', text: /PR ↗/ }))?.props.href).toBe(pr.url)
   await ui.unmount()
 })
 
