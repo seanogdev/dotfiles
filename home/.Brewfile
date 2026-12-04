@@ -89,6 +89,8 @@ cask "mullvad-vpn"
 # Team communication and collaboration software
 # Mesh VPN based on WireGuard
 cask "tailscale-app"
+# Terminal multiplexer with persistent sessions
+cask "rex-app"
 # Messaging app with a focus on speed and security
 cask "telegram"
 # Unpacks archive files
