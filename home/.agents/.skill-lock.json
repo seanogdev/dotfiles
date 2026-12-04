@@ -171,9 +171,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/seanogdev/skills.git",
       "skillPath": "skills/git-cleanup/SKILL.md",
-      "skillFolderHash": "860d1105b2a4b21c2922bf0a370c38e5ade1ee01",
+      "skillFolderHash": "6e9dad876dfab7b9f83eace67b245a0434d9b00b",
       "installedAt": "2026-11-25T17:25:24Z",
-      "updatedAt": "2026-12-03T21:52:05Z"
+      "updatedAt": "2026-12-04T12:52:30Z"
     },
     "productivity/grill-me": {
       "source": "mattpocock/skills",
