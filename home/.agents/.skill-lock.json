@@ -28,6 +28,15 @@
       "installedAt": "2026-11-02T11:27:12Z",
       "updatedAt": "2026-12-03T21:51:18Z"
     },
+    "arena": {
+      "source": "cursor/plugins",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/cursor/plugins.git",
+      "skillPath": "pstack/skills/arena/SKILL.md",
+      "skillFolderHash": "817d869a7b0080e9c13871da8fa7166a70ff496a",
+      "installedAt": "2026-12-04T11:23:22Z",
+      "updatedAt": "2026-12-04T11:23:22Z"
+    },
     "code-deep": {
       "source": "seanogdev/skills",
       "sourceType": "github",
