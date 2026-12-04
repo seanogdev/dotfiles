@@ -229,9 +229,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/seanogdev/skills.git",
       "skillPath": "skills/ship/SKILL.md",
-      "skillFolderHash": "6541a6fc4593afd9e8f8eb0ae94161dfec35f2d1",
+      "skillFolderHash": "01796e265fbc67824f8cfe4c1ac70f5e9a0c9454",
       "installedAt": "2026-12-03T11:12:03Z",
-      "updatedAt": "2026-12-03T21:52:26Z"
+      "updatedAt": "2026-12-04T19:35:24Z"
     },
     "to-markdown": {
       "source": "seanogdev/skills",
