@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { actions, cardWidth, checkBar, countChecks, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, settle, terminalTab, toChanges } from './register'
+import { actions, cardWidth, checkBar, countChecks, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, settle, terminal, toChanges } from './register'
 
 const PANE = {
   plugin: 'session-pane',
@@ -43,36 +43,42 @@ test('the pane holds the repo links and dev servers', async ($, on) => {
   await ui.unmount()
 })
 
-test('the new tab button opens the repo in the current terminal', async ($, on) => {
-  on('env.get', (_, e) => ({ value: { TERM_PROGRAM: 'rex', REX_BIN_DIR: '/rex/bin' }[e.name] }))
+test('the tab and split buttons open the repo in the current terminal', async ($, on) => {
+  on('env.get', (_, e) => ({ value: { TERM_PROGRAM: 'rex', REX_BIN_DIR: '/rex/bin', REX_BLOCK: 'block:1' }[e.name] }))
   on('state.get', seed({ repo: worktree }))
   const runs: (readonly string[])[] = []
   on('process.run', (_, e) => (runs.push(e.argv), { value: { exitCode: 0, stdout: '', stderr: '' } }))
   const ui = await $.ui.mount(PANE)
 
-  expect((await ui.find({ type: 'Button', key: 'tab' }))?.props.label).toMatch(/Open in new Rex tab/)
+  expect((await ui.find({ type: 'Button', key: 'tab' }))?.props.label).toMatch(/New Rex tab/)
   await ui.press({ key: 'tab' })
   await tick()
   expect(runs.at(-1)).toEqual(['/rex/bin/rex', 'window', 'new', '-c', worktree.root])
+  await ui.press({ key: 'split' })
+  await tick()
+  expect(runs.at(-1)).toEqual(['/rex/bin/rex', 'split', '-b', 'block:1', '-c', worktree.root])
   await ui.unmount()
 })
 
-test('an unknown terminal has no new tab button', async ($, on) => {
+test('an unknown terminal has no tab or split buttons', async ($, on) => {
   on('env.get', noEnv)
   on('state.get', seed({ repo: worktree }))
   const ui = await $.ui.mount(PANE)
 
   expect(await ui.find({ type: 'Button', key: 'tab' })).toBeUndefined()
+  expect(await ui.find({ type: 'Button', key: 'split' })).toBeUndefined()
   await ui.unmount()
 })
 
-test('Ghostty opens the tab through AppleScript with the root as an argument', () => {
-  const tab = terminalTab('ghostty', '/a b')
-  expect(tab?.name).toBe('Ghostty')
-  expect(tab?.argv[0]).toBe('osascript')
-  expect(tab?.argv.at(-1)).toBe('/a b')
-  expect(terminalTab('rex', '/r')?.argv).toEqual(['rex', 'window', 'new', '-c', '/r'])
-  expect(terminalTab('Apple_Terminal', '/r')).toBeNull()
+test('Ghostty opens through AppleScript with the root as an argument', () => {
+  const ghostty = terminal('ghostty', '/a b')
+  expect(ghostty?.name).toBe('Ghostty')
+  for (const argv of [ghostty!.tab, ghostty!.split]) {
+    expect(argv[0]).toBe('osascript')
+    expect(argv.at(-1)).toBe('/a b')
+  }
+  expect(terminal('rex', '/r')?.split).toEqual(['rex', 'split', '-c', '/r'])
+  expect(terminal('Apple_Terminal', '/r')).toBeNull()
 })
 
 test('outside a repo the pane says so', async ($, on) => {
