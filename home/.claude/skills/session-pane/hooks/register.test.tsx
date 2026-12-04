@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { actions, cardWidth, checkBar, countChecks, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, settle, toChanges } from './register'
+import { actions, cardWidth, checkBar, countChecks, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, settle, terminalTab, toChanges } from './register'
 
 const PANE = {
   plugin: 'session-pane',
@@ -41,6 +41,38 @@ test('the pane holds the repo links and dev servers', async ($, on) => {
   expect((await ui.find({ type: 'Link', text: /View repo on GitHub/ }))?.props.href).toBe('https://github.com/o/r')
   expect((await ui.find({ type: 'Link', text: /localhost:5173/ }))?.props.href).toBe('http://localhost:5173')
   await ui.unmount()
+})
+
+test('the new tab button opens the repo in the current terminal', async ($, on) => {
+  on('env.get', (_, e) => ({ value: { TERM_PROGRAM: 'rex', REX_BIN_DIR: '/rex/bin' }[e.name] }))
+  on('state.get', seed({ repo: worktree }))
+  const runs: (readonly string[])[] = []
+  on('process.run', (_, e) => (runs.push(e.argv), { value: { exitCode: 0, stdout: '', stderr: '' } }))
+  const ui = await $.ui.mount(PANE)
+
+  expect((await ui.find({ type: 'Button', key: 'tab' }))?.props.label).toMatch(/Open in new Rex tab/)
+  await ui.press({ key: 'tab' })
+  await tick()
+  expect(runs.at(-1)).toEqual(['/rex/bin/rex', 'window', 'new', '-c', worktree.root])
+  await ui.unmount()
+})
+
+test('an unknown terminal has no new tab button', async ($, on) => {
+  on('env.get', noEnv)
+  on('state.get', seed({ repo: worktree }))
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Button', key: 'tab' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('Ghostty opens the tab through AppleScript with the root as an argument', () => {
+  const tab = terminalTab('ghostty', '/a b')
+  expect(tab?.name).toBe('Ghostty')
+  expect(tab?.argv[0]).toBe('osascript')
+  expect(tab?.argv.at(-1)).toBe('/a b')
+  expect(terminalTab('rex', '/r')?.argv).toEqual(['rex', 'window', 'new', '-c', '/r'])
+  expect(terminalTab('Apple_Terminal', '/r')).toBeNull()
 })
 
 test('outside a repo the pane says so', async ($, on) => {

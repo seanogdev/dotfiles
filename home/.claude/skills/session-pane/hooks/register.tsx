@@ -87,6 +87,23 @@ const difftool = (change: Change) =>
 
 const vscodeUrl = (root: string) => `vscode://file${root.replaceAll(' ', '%20')}`
 
+const GHOSTTY_TAB = [
+  'on run argv',
+  'tell application "Ghostty"',
+  'set config to new surface configuration',
+  'set initial working directory of config to item 1 of argv',
+  'new tab in front window with configuration config',
+  'activate',
+  'end tell',
+  'end run',
+]
+
+export const terminalTab = (program: string | undefined, root: string, rexBin?: string) => {
+  if (program === 'rex') return { name: 'Rex', argv: [rexBin ? `${rexBin}/rex` : 'rex', 'window', 'new', '-c', root] }
+  if (program === 'ghostty') return { name: 'Ghostty', argv: ['osascript', ...GHOSTTY_TAB.flatMap(line => ['-e', line]), root] }
+  return null
+}
+
 export const parseListeners = (output: string) => {
   const listeners: { pid: string; port: number }[] = []
   let pid = ''
@@ -241,6 +258,11 @@ async function openDiff($: Api, root: string, change: Change) {
   await $.process.run(difftool(change), { cwd: root, timeoutMs: DIFFTOOL_MS }).catch(() => undefined)
 }
 
+async function openTab($: Api, argv: string[]) {
+  const { exitCode, stderr } = await $.process.run(argv, { timeoutMs: 10000 })
+  if (exitCode !== 0) await $.ui.toast(`Couldn't open a new tab: ${stderr.trim() || `exit ${exitCode}`}`)
+}
+
 async function isShipWatching($: Api, root: string) {
   const watching = await $.process.run(['pgrep', '-f', 'ship\\.ts watch'])
   const pids = watching.stdout.split('\n').filter(Boolean).join(',')
@@ -338,7 +360,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Link, Text } = $.ui.resolve(e)
-    const [current, listening, edited, runs, open, colour, name] = await Promise.all([
+    const [current, listening, edited, runs, open, colour, name, program, rexBin] = await Promise.all([
       read($, repo),
       read($, ports),
       read($, changes),
@@ -346,6 +368,8 @@ export const register: Register = on => {
       read($, pr),
       $.env.get('SESSION_COLOUR'),
       $.env.get('SESSION_LABEL'),
+      $.env.get('TERM_PROGRAM'),
+      $.env.get('REX_BIN_DIR'),
     ])
     const badge = parseColour(colour)
     const session = badge && name?.trim() && (
@@ -366,6 +390,7 @@ export const register: Register = on => {
 
     const review = open && REVIEWS[open.review]
     const merge = open && MERGES[open.merge]
+    const tab = terminalTab(program, current.root, rexBin)
     const width = cardWidth(e.props.bodyColumns, edited.length > 0 ? 3 : 2)
 
     return (
@@ -423,6 +448,7 @@ export const register: Register = on => {
             <Box flexDirection="column" marginTop={1}>
               {open && <Link href={open.url} label="󰊤 Open PR on GitHub ↗" />}
               <Link href={vscodeUrl(current.root)} label="󰨞 Open in VS Code" />
+              {tab && <Button key="tab" label={` Open in new ${tab.name} tab`} onPress={() => void openTab($, tab.argv)} />}
               {current.github && <Link href={current.github} label="󰊤 View repo on GitHub" />}
             </Box>
           </Box>
