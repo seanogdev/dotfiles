@@ -80,7 +80,7 @@ test('Ghostty opens through AppleScript with the root as an argument', () => {
 })
 
 test('sessions list above the cards and open with claude attach in a split', async ($, on) => {
-  on('env.get', (_, e) => ({ value: { TERM_PROGRAM: 'rex', REX_BLOCK: 'block:1' }[e.name] }))
+  on('env.get', (_, e) => ({ value: { TERM_PROGRAM: 'rex', REX_BLOCK: 'block:1', CLAUDE_CONFIG_DIR: '/h/.claude-work' }[e.name] }))
   on('state.get', seed({ repo: worktree, sessions: [{ id: 'fee22539', name: 'pr feedback', cwd: '/p/lightspeed', state: 'working' }] }))
   const runs: (readonly string[])[] = []
   on('process.run', (_, e) => (runs.push(e.argv), { value: { exitCode: 0, stdout: '', stderr: '' } }))
@@ -89,7 +89,7 @@ test('sessions list above the cards and open with claude attach in a split', asy
   expect(await ui.find({ type: 'Text', text: /Sessions 1/ })).toBeDefined()
   await ui.press({ key: 'attach:fee22539' })
   await tick()
-  expect(runs.at(-1)).toEqual(['rex', 'split', '-b', 'block:1', '--split=right', '-c', '/p/lightspeed', '--label', 'pr feedback', '--', 'claude', 'attach', 'fee22539'])
+  expect(runs.at(-1)).toEqual(['rex', 'split', '-b', 'block:1', '--split=right', '-c', '/p/lightspeed', '--label', 'pr feedback', '--', 'env', 'CLAUDE_CONFIG_DIR=/h/.claude-work', 'claude', 'attach', 'fee22539'])
   await ui.unmount()
 })
 
@@ -107,8 +107,9 @@ test('claude agents output keeps only the background sessions', () => {
 })
 
 test('Ghostty attaches by typing claude attach into a split', () => {
-  const argv = terminal('ghostty', '/r')!.attach({ id: 'fee22539', name: 'x', cwd: '/b', state: '' })
-  expect(argv.slice(-2)).toEqual(['/b', 'claude attach fee22539\n'])
+  const session = { id: 'fee22539', name: 'x', cwd: '/b', state: '' }
+  expect(terminal('ghostty', '/r')!.attach(session).slice(-2)).toEqual(['/b', 'claude attach fee22539\n'])
+  expect(terminal('ghostty', '/r', undefined, undefined, "/h/it's")!.attach(session).at(-1)).toBe("env 'CLAUDE_CONFIG_DIR=/h/it'\\''s' claude attach fee22539\n")
 })
 
 test('outside a repo the pane says so', async ($, on) => {

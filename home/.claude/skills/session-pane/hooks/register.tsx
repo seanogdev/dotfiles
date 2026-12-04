@@ -104,14 +104,23 @@ const ghostty = (...lines: string[]) => [
 
 const GHOSTTY_SPLIT = (direction: string) => `split focused terminal of selected tab of front window direction ${direction} with configuration config`
 
-export const terminal = (program: string | undefined, root: string, rexBin?: string, rexBlock?: string) => {
+const quote = (word: string) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`)
+
+export const attachCommand = (session: Session, configDir?: string) => [
+  ...(configDir ? ['env', `CLAUDE_CONFIG_DIR=${configDir}`] : []),
+  'claude',
+  'attach',
+  session.id,
+]
+
+export const terminal = (program: string | undefined, root: string, rexBin?: string, rexBlock?: string, configDir?: string) => {
   const rex = rexBin ? `${rexBin}/rex` : 'rex'
   const anchor = rexBlock ? ['-b', rexBlock] : []
   if (program === 'rex')
     return {
       vertical: [rex, 'split', ...anchor, '--split=right', '-c', root],
       horizontal: [rex, 'split', ...anchor, '--split=below', '-c', root],
-      attach: (session: Session) => [rex, 'split', ...anchor, '--split=right', '-c', session.cwd, '--label', session.name, '--', 'claude', 'attach', session.id],
+      attach: (session: Session) => [rex, 'split', ...anchor, '--split=right', '-c', session.cwd, '--label', session.name, '--', ...attachCommand(session, configDir)],
     }
   if (program === 'ghostty')
     return {
@@ -120,7 +129,7 @@ export const terminal = (program: string | undefined, root: string, rexBin?: str
       attach: (session: Session) => [
         ...ghostty('set initial input of config to item 2 of argv', GHOSTTY_SPLIT('right')),
         session.cwd,
-        `claude attach ${session.id}\n`,
+        `${attachCommand(session, configDir).map(quote).join(' ')}\n`,
       ],
     }
   return null
@@ -403,7 +412,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Link, Text } = $.ui.resolve(e)
-    const [current, listening, edited, runs, open, colour, name, program, rexBin, rexBlock, background] = await Promise.all([
+    const [current, listening, edited, runs, open, colour, name, program, rexBin, rexBlock, background, configDir] = await Promise.all([
       read($, repo),
       read($, ports),
       read($, changes),
@@ -415,6 +424,7 @@ export const register: Register = on => {
       $.env.get('REX_BIN_DIR'),
       $.env.get('REX_BLOCK'),
       read($, sessions),
+      $.env.get('CLAUDE_CONFIG_DIR'),
     ])
     const badge = parseColour(colour)
     const session = badge && name?.trim() && (
@@ -425,7 +435,7 @@ export const register: Register = on => {
       </Box>
     )
 
-    const shell = terminal(program, current?.root ?? '', rexBin, rexBlock)
+    const shell = terminal(program, current?.root ?? '', rexBin, rexBlock, configDir)
     const others = background.length > 0 && (
       <Box flexDirection="column" borderStyle="round" borderColor="blue" paddingX={1}>
         <Text bold color="blue">{`󰚩 Sessions ${background.length}`}</Text>
