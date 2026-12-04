@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { actions, cardWidth, checkBar, countChecks, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, settle, terminal, toChanges } from './register'
+import { actions, cardWidth, checkBar, countChecks, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, parseSessions, settle, terminal, toChanges } from './register'
 
 const PANE = {
   plugin: 'session-pane',
@@ -11,7 +11,7 @@ const PANE = {
 } as const
 const worktree = { root: '/r/.claude/worktrees/x', branch: 'x', isDefault: false, isWorktree: true, github: 'https://github.com/o/r' }
 
-const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], changes: [], skills: {}, pr: null }
+const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], changes: [], skills: {}, pr: null, sessions: [] }
 const noEnv = () => ({ value: undefined })
 const store = (values: Record<string, unknown>) => {
   const held = new Map(Object.entries({ ...DEFAULTS, ...values }).map(([key, value]) => [key, { value, version: 1 }]))
@@ -77,6 +77,38 @@ test('Ghostty opens through AppleScript with the root as an argument', () => {
   }
   expect(terminal('rex', '/r')?.horizontal).toEqual(['rex', 'split', '--split=below', '-c', '/r'])
   expect(terminal('Apple_Terminal', '/r')).toBeNull()
+})
+
+test('background sessions list above the cards and open with claude attach', async ($, on) => {
+  on('env.get', (_, e) => ({ value: { TERM_PROGRAM: 'rex' }[e.name] }))
+  on('state.get', seed({ repo: worktree, sessions: [{ id: 'fee22539', name: 'pr feedback', cwd: '/p/lightspeed', state: 'working' }] }))
+  const runs: (readonly string[])[] = []
+  on('process.run', (_, e) => (runs.push(e.argv), { value: { exitCode: 0, stdout: '', stderr: '' } }))
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Text', text: /Background sessions 1/ })).toBeDefined()
+  await ui.press({ key: 'attach:fee22539' })
+  await tick()
+  expect(runs.at(-1)).toEqual(['rex', 'window', 'new', 'pr feedback', '-c', '/p/lightspeed', '--', 'claude', 'attach', 'fee22539'])
+  await ui.unmount()
+})
+
+test('claude agents output keeps only the background sessions', () => {
+  const output = JSON.stringify([
+    { kind: 'interactive', sessionId: 'aaaa', name: 'me', cwd: '/a', status: 'busy' },
+    { kind: 'background', id: 'fee22539', sessionId: 'fee22539-1', name: 'pr feedback', cwd: '/b', status: 'busy', state: 'working' },
+    { kind: 'background', sessionId: '7b865daa-1', name: 'issue', cwd: '/c', status: 'idle' },
+  ])
+  expect(parseSessions(output)).toEqual([
+    { id: 'fee22539', name: 'pr feedback', cwd: '/b', state: 'working' },
+    { id: '7b865daa', name: 'issue', cwd: '/c', state: 'idle' },
+  ])
+  expect(parseSessions('not json')).toEqual([])
+})
+
+test('Ghostty attaches by typing claude attach into a new tab', () => {
+  const argv = terminal('ghostty', '/r')!.attach({ id: 'fee22539', name: 'x', cwd: '/b', state: '' })
+  expect(argv.slice(-2)).toEqual(['/b', 'claude attach fee22539\n'])
 })
 
 test('outside a repo the pane says so', async ($, on) => {

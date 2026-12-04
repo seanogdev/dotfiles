@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Hook, Register, VcsChange, VcsDiffFile } from 'claude-code'
 
-import type { Change, ChangeStatus, Checks, Pr, Repo, SkillRun } from '../types'
+import type { Change, ChangeStatus, Checks, Pr, Repo, Session, SkillRun } from '../types'
 
 type Api = Parameters<Hook<'session.start'>>[0]
 
@@ -9,6 +9,7 @@ const repo = atom({ plugin: 'session-pane', key: 'repo' } as const, null)
 const ports = atom({ plugin: 'session-pane', key: 'ports' } as const, [])
 const changes = atom({ plugin: 'session-pane', key: 'changes' } as const, [])
 const skills = atom({ plugin: 'session-pane', key: 'skills' } as const, {})
+const sessions = atom({ plugin: 'session-pane', key: 'sessions' } as const, [])
 const pr = atom({ plugin: 'session-pane', key: 'pr' } as const, null, { shape: 'pr-2' })
 
 const PANE = 'session'
@@ -62,6 +63,13 @@ const SKILLS = [
   },
 ] as const
 const DIFFTOOL_MS = 600_000
+const MAX_SESSIONS = 8
+const SESSION_STATES: Record<string, { glyph: string; colour: string }> = {
+  working: { glyph: '●', colour: 'yellow' },
+  busy: { glyph: '●', colour: 'yellow' },
+  done: { glyph: '✓', colour: 'green' },
+  idle: { glyph: '✓', colour: 'green' },
+}
 const CARD_MIN = 36
 const CARD_GAP = 2
 
@@ -87,34 +95,48 @@ const difftool = (change: Change) =>
 
 const vscodeUrl = (root: string) => `vscode://file${root.replaceAll(' ', '%20')}`
 
-const ghostty = (action: string) => [
+const ghostty = (...lines: string[]) => [
   'osascript',
-  ...[
-    'on run argv',
-    'tell application "Ghostty"',
-    'set config to new surface configuration',
-    'set initial working directory of config to item 1 of argv',
-    action,
-    'activate',
-    'end tell',
-    'end run',
-  ].flatMap(line => ['-e', line]),
+  ...['on run argv', 'tell application "Ghostty"', 'set config to new surface configuration', 'set initial working directory of config to item 1 of argv', ...lines, 'activate', 'end tell', 'end run'].flatMap(
+    line => ['-e', line],
+  ),
 ]
+
+const GHOSTTY_SPLIT = (direction: string) => `split focused terminal of selected tab of front window direction ${direction} with configuration config`
 
 export const terminal = (program: string | undefined, root: string, rexBin?: string, rexBlock?: string) => {
   const rex = rexBin ? `${rexBin}/rex` : 'rex'
+  const anchor = rexBlock ? ['-b', rexBlock] : []
   if (program === 'rex')
     return {
-      vertical: [rex, 'split', ...(rexBlock ? ['-b', rexBlock] : []), '--split=right', '-c', root],
-      horizontal: [rex, 'split', ...(rexBlock ? ['-b', rexBlock] : []), '--split=below', '-c', root],
+      vertical: [rex, 'split', ...anchor, '--split=right', '-c', root],
+      horizontal: [rex, 'split', ...anchor, '--split=below', '-c', root],
+      attach: (session: Session) => [rex, 'window', 'new', session.name, '-c', session.cwd, '--', 'claude', 'attach', session.id],
     }
   if (program === 'ghostty')
     return {
-      vertical: [...ghostty('split focused terminal of selected tab of front window direction right with configuration config'), root],
-      horizontal: [...ghostty('split focused terminal of selected tab of front window direction down with configuration config'), root],
+      vertical: [...ghostty(GHOSTTY_SPLIT('right')), root],
+      horizontal: [...ghostty(GHOSTTY_SPLIT('down')), root],
+      attach: (session: Session) => [
+        ...ghostty('set initial input of config to item 2 of argv', 'new tab in front window with configuration config'),
+        session.cwd,
+        `claude attach ${session.id}\n`,
+      ],
     }
   return null
 }
+
+export const parseSessions = (output: string): Session[] => {
+  try {
+    return (JSON.parse(output) as Record<string, string>[])
+      .filter(raw => raw.kind === 'background' && raw.sessionId)
+      .map(raw => ({ id: raw.id || raw.sessionId.slice(0, 8), name: raw.name || raw.id, cwd: raw.cwd, state: raw.state || raw.status || '' }))
+  } catch {
+    return []
+  }
+}
+
+export const sessionState = (state: string) => SESSION_STATES[state] ?? { glyph: '◆', colour: 'magenta' }
 
 export const parseListeners = (output: string) => {
   const listeners: { pid: string; port: number }[] = []
@@ -256,6 +278,11 @@ async function readPr($: Api, current: Repo): Promise<Pr | null> {
   return exitCode === 0 ? parsePr(stdout) : null
 }
 
+async function readSessions($: Api): Promise<Session[]> {
+  const { exitCode, stdout } = await $.process.run(['claude', 'agents', '--json'], { timeoutMs: 15000 })
+  return exitCode === 0 ? parseSessions(stdout) : []
+}
+
 async function readChanges($: Api, root: string): Promise<Change[]> {
   const [diff, status] = await Promise.all([
     $.vcs.diff({ path: root, vcs: 'git', base: 'head', isStatOnly: true }),
@@ -316,13 +343,17 @@ async function runSkill($: Api, command: string) {
 
 async function refresh($: Api) {
   const current = await readRepo($)
-  const [found, edited, open] = current
-    ? await Promise.all([readPorts($, current.root), readChanges($, current.root), readPr($, current)])
-    : [[], [], null]
+  const [[found, edited, open], running] = await Promise.all([
+    current
+      ? Promise.all([readPorts($, current.root), readChanges($, current.root), readPr($, current)])
+      : Promise.resolve([[], [], null] as const),
+    readSessions($),
+  ])
   await update($, repo, () => current)
   await update($, ports, () => found)
   await update($, changes, () => edited)
   await update($, pr, () => open)
+  await update($, sessions, () => running)
 }
 
 async function isPaneShown($: Api) {
@@ -372,7 +403,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Link, Text } = $.ui.resolve(e)
-    const [current, listening, edited, runs, open, colour, name, program, rexBin, rexBlock] = await Promise.all([
+    const [current, listening, edited, runs, open, colour, name, program, rexBin, rexBlock, background] = await Promise.all([
       read($, repo),
       read($, ports),
       read($, changes),
@@ -383,6 +414,7 @@ export const register: Register = on => {
       $.env.get('TERM_PROGRAM'),
       $.env.get('REX_BIN_DIR'),
       $.env.get('REX_BLOCK'),
+      read($, sessions),
     ])
     const badge = parseColour(colour)
     const session = badge && name?.trim() && (
@@ -393,17 +425,43 @@ export const register: Register = on => {
       </Box>
     )
 
+    const shell = terminal(program, current?.root ?? '', rexBin, rexBlock)
+    const others = background.length > 0 && (
+      <Box flexDirection="column" borderStyle="round" borderColor="blue" paddingX={1}>
+        <Text bold color="blue">{`󰚩 Background sessions ${background.length}`}</Text>
+        {background.slice(0, MAX_SESSIONS).map(other => {
+          const state = sessionState(other.state)
+          return (
+            <Box key={other.id} gap={1}>
+              <Text color={state.colour}>{state.glyph}</Text>
+              <Box flexShrink={1}>
+                {shell ? (
+                  <Button key={`attach:${other.id}`} plain label={other.name} onPress={() => void openTerminal($, shell.attach(other))}>
+                    <Text wrap="truncate-end">{other.name}</Text>
+                  </Button>
+                ) : (
+                  <Text wrap="truncate-end">{other.name}</Text>
+                )}
+              </Box>
+              <Text dimColor wrap="truncate-start">{other.cwd.split('/').at(-1)}</Text>
+            </Box>
+          )
+        })}
+        {background.length > MAX_SESSIONS && <Text dimColor>{`+${background.length - MAX_SESSIONS} more`}</Text>}
+      </Box>
+    )
+
     if (!current)
       return (
         <Box flexDirection="column" rowGap={1}>
           {session}
+          {others}
           <Text dimColor>Not in a git repository.</Text>
         </Box>
       )
 
     const review = open && REVIEWS[open.review]
     const merge = open && MERGES[open.merge]
-    const shell = terminal(program, current.root, rexBin, rexBlock)
     const width = cardWidth(e.props.bodyColumns, edited.length > 0 ? 3 : 2)
     const inner = Math.max(1, width - 4)
     const counts = open ? [open.checks.passed, open.checks.failed, open.checks.pending].filter((n, i) => i === 0 || n > 0) : []
@@ -412,6 +470,7 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column" rowGap={1}>
         {session}
+        {others}
         <Box flexWrap="wrap" columnGap={CARD_GAP} rowGap={1}>
           <Box width={width} flexDirection="column" borderStyle="round" borderColor={open ? stateColour(open.state) : 'cyan'} paddingX={1}>
             {open ? (
