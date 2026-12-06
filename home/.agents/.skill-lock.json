@@ -242,6 +242,15 @@
       "installedAt": "2026-10-02T16:06:52Z",
       "updatedAt": "2026-12-03T21:52:30Z"
     },
+    "ui-deslop": {
+      "source": "seanogdev/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/seanogdev/skills.git",
+      "skillPath": "skills/ui-deslop/SKILL.md",
+      "skillFolderHash": "0b8c066d588c093eb56aa77abefd4f6c2e77bcd2",
+      "installedAt": "2026-12-06T14:51:17Z",
+      "updatedAt": "2026-12-06T14:51:17Z"
+    },
     "ultra-implement": {
       "source": "seanogdev/skills",
       "sourceType": "github",
