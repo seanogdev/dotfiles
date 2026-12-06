@@ -11,6 +11,7 @@ const changes = atom({ plugin: 'session-pane', key: 'changes' } as const, [])
 const skills = atom({ plugin: 'session-pane', key: 'skills' } as const, {})
 const sessions = atom({ plugin: 'session-pane', key: 'sessions' } as const, [])
 const pr = atom({ plugin: 'session-pane', key: 'pr' } as const, null, { shape: 'pr-2' })
+const ending = atom({ plugin: 'session-pane', key: 'ending' } as const, false)
 
 const PANE = 'session'
 const REFRESH_MS = 60_000
@@ -55,12 +56,7 @@ const SKILLS = [
     busy: '⇄ Resolving conflicts…',
     isShown: (_: Repo, open: Pr | null) => !!open && open.state !== 'MERGED' && open.state !== 'CLOSED',
   },
-  {
-    command: 'git-cleanup',
-    label: '󰆴 Clean up branch',
-    busy: '󰆴 Cleaning up branch…',
-    isShown: (current: Repo) => current.isWorktree || (!!current.branch && !current.isDefault),
-  },
+  { command: 'git-cleanup', label: '󰗼 End session', busy: '󰗼 Ending session…', isShown: () => true },
 ] as const
 const DIFFTOOL_MS = 600_000
 const MAX_SESSIONS = 8
@@ -134,6 +130,13 @@ export const terminal = (program: string | undefined, root: string, rexBin?: str
       ],
     }
   return null
+}
+
+export const hasBranchToClean = (current: Repo) => current.isWorktree || (!!current.branch && !current.isDefault)
+
+export const endLaterCommand = (session: Session, configDir?: string) => {
+  const line = (...args: string[]) => claude(configDir, ...args, session.id).map(quote).join(' ')
+  return ['sh', '-c', `cd / && (trap '' HUP; sleep 2; ${line('stop')}; ${line('rm')}) </dev/null >/dev/null 2>&1 &`]
 }
 
 export const parseSessions = (output: string, currentId = ''): Session[] => {
@@ -368,7 +371,7 @@ const mark = (runs: Record<string, SkillRun>, command: string, run: SkillRun): R
 async function runSkill($: Api, command: string) {
   let isFree = false
   await update($, skills, runs => ((isFree = !runs[command]), isFree ? mark(runs, command, 'queued') : runs))
-  if (!isFree) return
+  if (!isFree) return false
   const isRun = await $.command.run({ command, args: '' }).then(
     () => true,
     () => false,
@@ -379,6 +382,19 @@ async function runSkill($: Api, command: string) {
     return isRun ? mark(runs, command, 'running') : rest
   })
   if (isRun && (await $.session.info()).state?.status !== 'busy') await settleSkills($)
+  return isRun
+}
+
+async function endLater($: Api, self: Session) {
+  await update($, ending, () => false)
+  const configDir = await $.env.get('CLAUDE_CONFIG_DIR')
+  await $.process.run(endLaterCommand(self, configDir), { timeoutMs: 10000 })
+}
+
+async function endCurrentSession($: Api, self: Session, current: Repo) {
+  if (!hasBranchToClean(current)) return endLater($, self)
+  await update($, ending, () => true)
+  if (!(await runSkill($, 'git-cleanup'))) await update($, ending, () => false)
 }
 
 async function refresh($: Api) {
@@ -432,6 +448,8 @@ export const register: Register = on => {
     const result = await next(e)
     await refresh($)
     await settleSkills($)
+    const self = (await read($, sessions)).find(session => session.isCurrent)
+    if (self && (await read($, ending))) await endLater($, self)
     return result
   })
 
@@ -467,6 +485,7 @@ export const register: Register = on => {
     )
 
     const shell = terminal(program, current?.root ?? '', rexBin, rexBlock, configDir)
+    const self = background.find(session => session.isCurrent)
     const others = background.length > 0 && (
       <Box flexDirection="column" borderStyle="round" borderColor="blue" paddingX={1}>
         <Text bold color="blue">{`󰚩 Sessions ${background.length}`}</Text>
@@ -607,13 +626,19 @@ export const register: Register = on => {
           <Box width={width} flexDirection="column" borderStyle="round" borderColor="magenta" paddingX={1}>
             <Text bold color="magenta">Skills</Text>
             <Box columnGap={2} flexWrap="wrap">
-              {actions(current, open).map(action =>
+              {actions(current, open)
+                .filter(action => action.command !== 'git-cleanup' || self)
+                .map(action =>
                 runs[action.command] ? (
                   <Text key={action.command} dimColor>
                     {action.busy}
                   </Text>
                 ) : (
-                  <Button key={action.command} label={action.label} onPress={() => void runSkill($, action.command)} />
+                  <Button
+                    key={action.command}
+                    label={action.label}
+                    onPress={() => void (action.command === 'git-cleanup' && self ? endCurrentSession($, self, current) : runSkill($, action.command))}
+                  />
                 ),
               )}
             </Box>

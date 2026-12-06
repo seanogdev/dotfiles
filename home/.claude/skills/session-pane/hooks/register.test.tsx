@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { actions, cardWidth, checkBar, countChecks, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, parseSessions, settle, terminal, toChanges } from './register'
+import { actions, cardWidth, checkBar, countChecks, endLaterCommand, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, parseSessions, settle, terminal, toChanges } from './register'
 
 const PANE = {
   plugin: 'session-pane',
@@ -11,7 +11,7 @@ const PANE = {
 } as const
 const worktree = { root: '/r/.claude/worktrees/x', branch: 'x', isDefault: false, isWorktree: true, github: 'https://github.com/o/r' }
 
-const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], changes: [], skills: {}, pr: null, sessions: [] }
+const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], changes: [], skills: {}, pr: null, sessions: [], ending: false }
 const noEnv = () => ({ value: undefined })
 const store = (values: Record<string, unknown>) => {
   const held = new Map(Object.entries({ ...DEFAULTS, ...values }).map(([key, value]) => [key, { value, version: 1 }]))
@@ -26,6 +26,7 @@ const store = (values: Record<string, unknown>) => {
     },
   }
 }
+const self = { id: 'aaaa1111', name: 'me', cwd: worktree.root, state: 'working', isCurrent: true }
 const tick = () => new Promise(resolve => setTimeout(resolve, 0))
 const seed = (values: Record<string, unknown>) => (_: unknown, e: { key: string }) => ({
   value: { value: { ...DEFAULTS, ...values }[e.key], version: 1 },
@@ -267,7 +268,7 @@ test('a skill whose run ended with the session idle is settled at once', async (
 })
 
 test('a skill the engine refused is no longer queued', async ($, on) => {
-  const state = store({ repo: worktree })
+  const state = store({ repo: worktree, sessions: [self] })
   on('env.get', noEnv)
   on('state.get', state.get)
   on('state.set', state.set)
@@ -279,14 +280,67 @@ test('a skill the engine refused is no longer queued', async ($, on) => {
   await ui.press({ key: 'git-cleanup' })
   await tick()
   expect(state.held.get('skills')?.value).toEqual({})
+  expect(state.held.get('ending')?.value).toBe(false)
   await ui.unmount()
+})
+
+test('End session in a worktree cleans the branch first and marks the session ending', async ($, on) => {
+  const state = store({ repo: worktree, sessions: [self] })
+  on('env.get', noEnv)
+  on('state.get', state.get)
+  on('state.set', state.set)
+  const commands: string[] = []
+  on('command.run', (_, e) => (commands.push(e.command), { text: '' }))
+  on('session.info', () => ({ value: { state: { status: 'busy' } } }))
+  const ui = await $.ui.mount(PANE)
+
+  expect((await ui.find({ type: 'Button', key: 'git-cleanup' }))?.props.label).toBe('󰗼 End session')
+  await ui.press({ key: 'git-cleanup' })
+  await tick()
+  expect(commands).toEqual(['git-cleanup'])
+  expect(state.held.get('ending')?.value).toBe(true)
+  await ui.unmount()
+})
+
+test('End session on the default branch ends at once', async ($, on) => {
+  const state = store({ repo: { ...worktree, isWorktree: false, isDefault: true }, sessions: [self] })
+  on('env.get', noEnv)
+  on('state.get', state.get)
+  on('state.set', state.set)
+  const commands: string[] = []
+  on('command.run', (_, e) => (commands.push(e.command), { text: '' }))
+  const runs: (readonly string[])[] = []
+  on('process.run', (_, e) => (runs.push(e.argv), { value: { exitCode: 0, stdout: '', stderr: '' } }))
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'git-cleanup' })
+  await tick()
+  expect(commands).toEqual([])
+  expect(runs).toEqual([endLaterCommand(self)])
+  await ui.unmount()
+})
+
+test('a session that is not a background one has no End session', async ($, on) => {
+  on('env.get', noEnv)
+  on('state.get', seed({ repo: worktree }))
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Button', key: 'git-cleanup' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('the session ends from a detached shell that outlives it', () => {
+  const [sh, flag, script] = endLaterCommand(self, "/h/it's")
+  expect([sh, flag]).toEqual(['sh', '-c'])
+  expect(script).toBe(
+    "cd / && (trap '' HUP; sleep 2; env 'CLAUDE_CONFIG_DIR=/h/it'\\''s' claude stop aaaa1111; env 'CLAUDE_CONFIG_DIR=/h/it'\\''s' claude rm aaaa1111) </dev/null >/dev/null 2>&1 &",
+  )
 })
 
 test('the skills shown follow the branch and the PR', () => {
   const keys = (repo: typeof worktree, state?: string) =>
     actions(repo, state ? ({ state } as never) : null).map(action => action.command)
-  expect(keys({ ...worktree, isWorktree: false, isDefault: true })).toEqual(['ship'])
-  expect(keys({ ...worktree, isWorktree: false })).toEqual(['ship', 'git-cleanup'])
+  expect(keys({ ...worktree, isWorktree: false, isDefault: true })).toEqual(['ship', 'git-cleanup'])
   expect(keys(worktree, 'OPEN')).toEqual(['ship', 'address-pr', 'resolve-conflicts', 'git-cleanup'])
   expect(keys(worktree, 'MERGED')).toEqual(['ship', 'git-cleanup'])
 })
@@ -529,13 +583,13 @@ test('the engine diff and status become changes', () => {
 
 test('a queued or running skill shows its progress in place of its button', async ($, on) => {
   on('env.get', noEnv)
-  on('state.get', seed({ repo: worktree, skills: { ship: 'running', 'git-cleanup': 'queued' } }))
+  on('state.get', seed({ repo: worktree, skills: { ship: 'running', 'git-cleanup': 'queued' }, sessions: [self] }))
   const ui = await $.ui.mount(PANE)
 
   expect(await ui.find({ type: 'Button', key: 'ship' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /Shipping…/ })).toBeDefined()
   expect(await ui.find({ type: 'Button', key: 'git-cleanup' })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /Cleaning up branch…/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Ending session…/ })).toBeDefined()
   await ui.unmount()
 })
 

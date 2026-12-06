@@ -21,6 +21,6 @@ export type Pr = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'session-pane': { repo: Repo | null; ports: number[]; changes: Change[]; skills: Record<string, SkillRun>; pr: Shaped<Pr | null>; sessions: Session[] }
+    'session-pane': { repo: Repo | null; ports: number[]; changes: Change[]; skills: Record<string, SkillRun>; pr: Shaped<Pr | null>; sessions: Session[]; ending: boolean }
   }
 }
