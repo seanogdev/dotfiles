@@ -135,6 +135,13 @@ export const terminal = (program: string | undefined, root: string, rexBin?: str
 
 export const hasBranchToClean = (current: Repo) => current.isWorktree || (!!current.branch && !current.isDefault)
 
+export const endLabels = (current: Repo) =>
+  current.isWorktree
+    ? { label: '󰗼 Remove worktree & end', busy: '󰗼 Removing worktree…' }
+    : hasBranchToClean(current)
+      ? { label: '󰗼 Delete branch & end', busy: '󰗼 Deleting branch…' }
+      : { label: '󰗼 End session', busy: '󰗼 Ending session…' }
+
 export const endLaterCommand = (session: Session, configDir?: string) => {
   const line = (...args: string[]) => claude(configDir, ...args, session.id).map(quote).join(' ')
   const script = `exec </dev/null >>${END_LOG} 2>&1; trap '' HUP; cd /; sleep 2; ${line('stop')}; ${line('rm')}`
@@ -630,6 +637,7 @@ export const register: Register = on => {
             <Box columnGap={2} flexWrap="wrap">
               {actions(current, open)
                 .filter(action => action.command !== 'git-cleanup' || self)
+                .map(action => ({ ...action, ...(action.command === 'git-cleanup' ? endLabels(current) : {}) }))
                 .map(action =>
                 runs[action.command] ? (
                   <Text key={action.command} dimColor>

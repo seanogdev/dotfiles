@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { actions, cardWidth, checkBar, countChecks, endLaterCommand, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, parseSessions, settle, terminal, toChanges } from './register'
+import { actions, cardWidth, checkBar, countChecks, endLabels, endLaterCommand, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, parseSessions, settle, terminal, toChanges } from './register'
 
 const PANE = {
   plugin: 'session-pane',
@@ -294,7 +294,7 @@ test('End session in a worktree cleans the branch first and marks the session en
   on('session.info', () => ({ value: { state: { status: 'busy' } } }))
   const ui = await $.ui.mount(PANE)
 
-  expect((await ui.find({ type: 'Button', key: 'git-cleanup' }))?.props.label).toBe('󰗼 End session')
+  expect((await ui.find({ type: 'Button', key: 'git-cleanup' }))?.props.label).toBe('󰗼 Remove worktree & end')
   await ui.press({ key: 'git-cleanup' })
   await tick()
   expect(commands).toEqual(['git-cleanup'])
@@ -318,6 +318,12 @@ test('End session on the default branch ends at once', async ($, on) => {
   expect(commands).toEqual([])
   expect(runs).toEqual([endLaterCommand(self)])
   await ui.unmount()
+})
+
+test('End session says what it removes first', () => {
+  expect(endLabels(worktree).label).toBe('󰗼 Remove worktree & end')
+  expect(endLabels({ ...worktree, isWorktree: false }).label).toBe('󰗼 Delete branch & end')
+  expect(endLabels({ ...worktree, isWorktree: false, isDefault: true }).label).toBe('󰗼 End session')
 })
 
 test('a session that is not a background one has no End session', async ($, on) => {
@@ -589,7 +595,7 @@ test('a queued or running skill shows its progress in place of its button', asyn
   expect(await ui.find({ type: 'Button', key: 'ship' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /Shipping…/ })).toBeDefined()
   expect(await ui.find({ type: 'Button', key: 'git-cleanup' })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /Ending session…/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Removing worktree…/ })).toBeDefined()
   await ui.unmount()
 })
 
