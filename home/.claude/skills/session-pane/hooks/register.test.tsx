@@ -99,11 +99,88 @@ test('claude agents output keeps only the background sessions', () => {
     { kind: 'background', id: 'fee22539', sessionId: 'fee22539-1', name: 'pr feedback', cwd: '/b', status: 'busy', state: 'working' },
     { kind: 'background', sessionId: '7b865daa-1', name: 'issue', cwd: '/c', status: 'idle' },
   ])
-  expect(parseSessions(output)).toEqual([
-    { id: 'fee22539', name: 'pr feedback', cwd: '/b', state: 'working' },
-    { id: '7b865daa', name: 'issue', cwd: '/c', state: 'idle' },
+  expect(parseSessions(output, '7b865daa-1')).toEqual([
+    { id: 'fee22539', name: 'pr feedback', cwd: '/b', state: 'working', isCurrent: false },
+    { id: '7b865daa', name: 'issue', cwd: '/c', state: 'idle', isCurrent: true },
   ])
   expect(parseSessions('not json')).toEqual([])
+})
+
+test('a session ends with claude stop, its worktree is removed, then claude rm, and it leaves the list', async ($, on) => {
+  const other = { id: 'fee22539', name: 'pr feedback', cwd: '/b', state: 'done' }
+  const state = store({ repo: worktree, sessions: [other] })
+  on('env.get', (_, e) => ({ value: { CLAUDE_CONFIG_DIR: '/h/.claude-work' }[e.name] }))
+  on('state.get', state.get)
+  on('state.set', state.set)
+  const runs: (readonly string[])[] = []
+  on('process.run', (_, e) => {
+    runs.push(e.argv)
+    const stdout = e.argv.includes('--absolute-git-dir') ? '/r/.git/worktrees/x\n' : e.argv.includes('--git-common-dir') ? '/r/.git\n' : ''
+    return { value: { exitCode: 0, stdout, stderr: '' } }
+  })
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'end:fee22539' })
+  await tick()
+  expect(runs.filter(argv => !argv.includes('rev-parse'))).toEqual([
+    ['env', 'CLAUDE_CONFIG_DIR=/h/.claude-work', 'claude', 'stop', 'fee22539'],
+    ['git', '--git-dir=/r/.git', 'worktree', 'remove', '/b'],
+    ['env', 'CLAUDE_CONFIG_DIR=/h/.claude-work', 'claude', 'rm', 'fee22539'],
+  ])
+  expect(state.held.get('sessions')?.value).toEqual([])
+  await ui.unmount()
+})
+
+test('a session claude rm refuses stays listed and says why', async ($, on) => {
+  const other = { id: 'fee22539', name: 'pr feedback', cwd: '/b', state: 'done' }
+  const state = store({ repo: worktree, sessions: [other] })
+  on('env.get', noEnv)
+  on('state.get', state.get)
+  on('state.set', state.set)
+  on('process.run', (_, e) => ({ value: { exitCode: e.argv[1] === 'rm' ? 1 : 0, stdout: '', stderr: 'worktree has unpushed commits\n' } }))
+  const toasts: string[] = []
+  on('ui.toast', (_, e) => (toasts.push(e.text), { value: undefined }))
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'end:fee22539' })
+  await tick()
+  expect(toasts).toEqual(["Stopped pr feedback but couldn't remove it: worktree has unpushed commits"])
+  expect(state.held.get('sessions')?.value).toEqual([other])
+  await ui.unmount()
+})
+
+test('a dirty worktree is not removed and the session stays listed', async ($, on) => {
+  const other = { id: 'fee22539', name: 'pr feedback', cwd: '/b', state: 'done' }
+  const state = store({ repo: worktree, sessions: [other] })
+  on('env.get', noEnv)
+  on('state.get', state.get)
+  on('state.set', state.set)
+  const runs: (readonly string[])[] = []
+  on('process.run', (_, e) => {
+    runs.push(e.argv)
+    if (e.argv.includes('worktree')) return { value: { exitCode: 128, stdout: '', stderr: "fatal: '/b' contains modified or untracked files\n" } }
+    const stdout = e.argv.includes('--absolute-git-dir') ? '/r/.git/worktrees/x' : e.argv.includes('--git-common-dir') ? '/r/.git' : ''
+    return { value: { exitCode: 0, stdout, stderr: '' } }
+  })
+  const toasts: string[] = []
+  on('ui.toast', (_, e) => (toasts.push(e.text), { value: undefined }))
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'end:fee22539' })
+  await tick()
+  expect(toasts).toEqual(["Stopped pr feedback but couldn't remove it: fatal: '/b' contains modified or untracked files"])
+  expect(runs.some(argv => argv.includes('rm'))).toBe(false)
+  expect(state.held.get('sessions')?.value).toEqual([other])
+  await ui.unmount()
+})
+
+test('the current session has no end button', async ($, on) => {
+  on('env.get', noEnv)
+  on('state.get', seed({ repo: worktree, sessions: [{ id: 'aaaa1111', name: 'me', cwd: '/a', state: 'working', isCurrent: true }] }))
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Button', key: 'end:aaaa1111' })).toBeUndefined()
+  await ui.unmount()
 })
 
 test('Ghostty attaches by typing claude attach into a split', () => {

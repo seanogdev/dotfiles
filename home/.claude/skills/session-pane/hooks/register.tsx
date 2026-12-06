@@ -106,12 +106,13 @@ const GHOSTTY_SPLIT = (direction: string) => `split focused terminal of selected
 
 const quote = (word: string) => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`)
 
-export const attachCommand = (session: Session, configDir?: string) => [
+const claude = (configDir: string | undefined, ...args: string[]) => [
   ...(configDir ? ['env', `CLAUDE_CONFIG_DIR=${configDir}`] : []),
   'claude',
-  'attach',
-  session.id,
+  ...args,
 ]
+
+export const attachCommand = (session: Session, configDir?: string) => claude(configDir, 'attach', session.id)
 
 export const terminal = (program: string | undefined, root: string, rexBin?: string, rexBlock?: string, configDir?: string) => {
   const rex = rexBin ? `${rexBin}/rex` : 'rex'
@@ -135,11 +136,17 @@ export const terminal = (program: string | undefined, root: string, rexBin?: str
   return null
 }
 
-export const parseSessions = (output: string): Session[] => {
+export const parseSessions = (output: string, currentId = ''): Session[] => {
   try {
-    return (JSON.parse(output) as Record<string, string>[])
+    return (JSON.parse(output) as Record<string, string | undefined>[])
       .filter(raw => raw.kind === 'background' && raw.sessionId)
-      .map(raw => ({ id: raw.id || raw.sessionId.slice(0, 8), name: raw.name || raw.id, cwd: raw.cwd, state: raw.state || raw.status || '' }))
+      .map(raw => ({
+        id: raw.id || (raw.sessionId ?? '').slice(0, 8),
+        name: raw.name || raw.id || '',
+        cwd: raw.cwd ?? '',
+        state: raw.state || raw.status || '',
+        isCurrent: raw.sessionId === currentId,
+      }))
   } catch {
     return []
   }
@@ -288,8 +295,32 @@ async function readPr($: Api, current: Repo): Promise<Pr | null> {
 }
 
 async function readSessions($: Api): Promise<Session[]> {
-  const { exitCode, stdout } = await $.process.run(['claude', 'agents', '--json'], { timeoutMs: 15000 })
-  return exitCode === 0 ? parseSessions(stdout) : []
+  const [{ exitCode, stdout }, info] = await Promise.all([
+    $.process.run(['claude', 'agents', '--json'], { timeoutMs: 15000 }),
+    $.session.info(),
+  ])
+  const currentId = info.transcriptPath.split('/').at(-1)?.replace(/\.jsonl$/, '')
+  return exitCode === 0 ? parseSessions(stdout, currentId) : []
+}
+
+const failure = (result: { exitCode: number; stdout: string; stderr: string }) =>
+  result.exitCode === 0 ? null : (result.stderr || result.stdout).trim() || `exit ${result.exitCode}`
+
+async function removeWorktree($: Api, cwd: string) {
+  const git = (...args: string[]) => $.process.run(['git', '-C', cwd, ...args], { timeoutMs: 15000 })
+  const [gitDir, commonDir] = await Promise.all([
+    git('rev-parse', '--absolute-git-dir'),
+    git('rev-parse', '--path-format=absolute', '--git-common-dir'),
+  ])
+  if (gitDir.exitCode !== 0 || gitDir.stdout.trim() === commonDir.stdout.trim()) return null
+  return failure(await $.process.run(['git', `--git-dir=${commonDir.stdout.trim()}`, 'worktree', 'remove', cwd], { timeoutMs: 30000 }))
+}
+
+async function endSession($: Api, session: Session, configDir?: string) {
+  await $.process.run(claude(configDir, 'stop', session.id), { timeoutMs: 15000 })
+  const reason = (await removeWorktree($, session.cwd)) ?? failure(await $.process.run(claude(configDir, 'rm', session.id), { timeoutMs: 30000 }))
+  if (reason) return $.ui.toast(`Stopped ${session.name} but couldn't remove it: ${reason}`)
+  await update($, sessions, list => list.filter(other => other.id !== session.id))
 }
 
 async function readChanges($: Api, root: string): Promise<Change[]> {
@@ -454,6 +485,11 @@ export const register: Register = on => {
                 )}
               </Box>
               <Text dimColor wrap="truncate-start">{other.cwd.split('/').at(-1)}</Text>
+              {!other.isCurrent && (
+                <Button key={`end:${other.id}`} plain label="✕" onPress={() => void endSession($, other, configDir)}>
+                  <Text color="red">✕</Text>
+                </Button>
+              )}
             </Box>
           )
         })}
