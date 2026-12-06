@@ -60,13 +60,20 @@ test('the split buttons open the repo beside Claude in the current terminal', as
   await ui.unmount()
 })
 
-test('an unknown terminal has no split buttons', async ($, on) => {
-  on('env.get', noEnv)
+test('an unknown terminal keeps the split buttons and says why they cannot split', async ($, on) => {
+  on('env.get', (_, e) => ({ value: { TERM_PROGRAM: 'Apple_Terminal' }[e.name] }))
   on('state.get', seed({ repo: worktree }))
+  const runs: (readonly string[])[] = []
+  on('process.run', (_, e) => (runs.push(e.argv), { value: { exitCode: 0, stdout: '', stderr: '' } }))
+  const toasts: string[] = []
+  on('ui.toast', (_, e) => (toasts.push(e.text), { value: undefined }))
   const ui = await $.ui.mount(PANE)
 
-  expect(await ui.find({ type: 'Button', key: 'vertical' })).toBeUndefined()
-  expect(await ui.find({ type: 'Button', key: 'horizontal' })).toBeUndefined()
+  expect(await ui.find({ type: 'Button', key: 'horizontal' })).toBeDefined()
+  await ui.press({ key: 'vertical' })
+  await tick()
+  expect(runs).toEqual([])
+  expect(toasts).toEqual(['Splits need Rex or Ghostty, not Apple_Terminal.'])
   await ui.unmount()
 })
 

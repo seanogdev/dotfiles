@@ -354,6 +354,11 @@ async function openTerminal($: Api, argv: string[]) {
   if (exitCode !== 0) await $.ui.toast(`Couldn't open a terminal: ${stderr.trim() || `exit ${exitCode}`}`)
 }
 
+async function openSplit($: Api, argv: string[] | undefined, program: string | undefined) {
+  if (argv) return openTerminal($, argv)
+  await $.ui.toast(`Splits need Rex or Ghostty, not ${program || 'an unknown terminal'}.`)
+}
+
 async function isShipWatching($: Api, root: string) {
   const watching = await $.process.run(['pgrep', '-f', 'ship\\.ts watch'])
   const pids = watching.stdout.split('\n').filter(Boolean).join(',')
@@ -601,12 +606,10 @@ export const register: Register = on => {
               <Link href={vscodeUrl(current.root)} label="󰨞 Code" />
               {current.github && <Link href={current.github} label="󰊤 Repo" />}
             </Box>
-            {shell && (
-              <Box columnGap={2} flexWrap="wrap">
-                <Button key="vertical" plain label="󰯌 Split V" onPress={() => void openTerminal($, shell.vertical)} />
-                <Button key="horizontal" plain label="󰯋 Split H" onPress={() => void openTerminal($, shell.horizontal)} />
-              </Box>
-            )}
+            <Box columnGap={2} flexWrap="wrap">
+              <Button key="vertical" plain label="󰯌 Split V" onPress={() => void openSplit($, shell?.vertical, program)} />
+              <Button key="horizontal" plain label="󰯋 Split H" onPress={() => void openSplit($, shell?.horizontal, program)} />
+            </Box>
           </Box>
           {edited.length > 0 && (
             <Box width={width} flexDirection="column" borderStyle="round" borderColor="yellow" paddingX={1}>
