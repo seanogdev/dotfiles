@@ -59,6 +59,7 @@ const SKILLS = [
   { command: 'git-cleanup', label: '󰗼 End session', busy: '󰗼 Ending session…', isShown: () => true },
 ] as const
 const DIFFTOOL_MS = 600_000
+const END_LOG = '/tmp/session-pane-end.log'
 const MAX_SESSIONS = 8
 const SESSION_STATES: Record<string, { glyph: string; colour: string }> = {
   working: { glyph: '●', colour: 'yellow' },
@@ -136,7 +137,8 @@ export const hasBranchToClean = (current: Repo) => current.isWorktree || (!!curr
 
 export const endLaterCommand = (session: Session, configDir?: string) => {
   const line = (...args: string[]) => claude(configDir, ...args, session.id).map(quote).join(' ')
-  return ['sh', '-c', `cd / && (trap '' HUP; sleep 2; ${line('stop')}; ${line('rm')}) </dev/null >/dev/null 2>&1 &`]
+  const script = `exec </dev/null >>${END_LOG} 2>&1; trap '' HUP; cd /; sleep 2; ${line('stop')}; ${line('rm')}`
+  return ['perl', '-MPOSIX', '-e', 'fork and exit; POSIX::setsid(); exec @ARGV', 'sh', '-c', script]
 }
 
 export const parseSessions = (output: string, currentId = ''): Session[] => {

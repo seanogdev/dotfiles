@@ -329,11 +329,11 @@ test('a session that is not a background one has no End session', async ($, on) 
   await ui.unmount()
 })
 
-test('the session ends from a detached shell that outlives it', () => {
-  const [sh, flag, script] = endLaterCommand(self, "/h/it's")
-  expect([sh, flag]).toEqual(['sh', '-c'])
-  expect(script).toBe(
-    "cd / && (trap '' HUP; sleep 2; env 'CLAUDE_CONFIG_DIR=/h/it'\\''s' claude stop aaaa1111; env 'CLAUDE_CONFIG_DIR=/h/it'\\''s' claude rm aaaa1111) </dev/null >/dev/null 2>&1 &",
+test('the session ends from a shell in its own process session, so stopping it does not kill the shell', () => {
+  const argv = endLaterCommand(self, "/h/it's")
+  expect(argv.slice(0, 6)).toEqual(['perl', '-MPOSIX', '-e', 'fork and exit; POSIX::setsid(); exec @ARGV', 'sh', '-c'])
+  expect(argv[6]).toBe(
+    "exec </dev/null >>/tmp/session-pane-end.log 2>&1; trap '' HUP; cd /; sleep 2; env 'CLAUDE_CONFIG_DIR=/h/it'\\''s' claude stop aaaa1111; env 'CLAUDE_CONFIG_DIR=/h/it'\\''s' claude rm aaaa1111",
   )
 })
 
