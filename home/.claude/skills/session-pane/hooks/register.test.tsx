@@ -658,7 +658,7 @@ test('a PR not yet summarised says so', async ($, on) => {
 test('Refresh searches for review requests and summarises new PRs with Haiku', async ($, on) => {
   const held = store({ repo: worktree, reviews: [awaiting] })
   const runs: string[][] = []
-  const asked: { model?: string; prompt: string }[] = []
+  const asked: { model?: string; prompt: string; effort?: string }[] = []
   on('env.get', noEnv)
   on('state.get', held.get)
   on('state.set', held.set)
@@ -670,7 +670,7 @@ test('Refresh searches for review requests and summarises new PRs with Haiku', a
     return { value: { exitCode: 0, stdout, stderr: '' } }
   })
   on('model.complete', (_, e) => {
-    asked.push({ model: e.model, prompt: e.prompt })
+    asked.push({ model: e.model, prompt: e.prompt, effort: e.effort })
     return { value: { isAnswered: true, text: ' Adds retries. Fixes drops. ', usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }, model: 'haiku' } }
   })
   const ui = await $.ui.mount(PANE)
@@ -680,6 +680,7 @@ test('Refresh searches for review requests and summarises new PRs with Haiku', a
 
   expect(runs[0]).toContain('--review-requested=@me')
   expect(asked[0]?.model).toBe('haiku')
+  expect(asked[0]?.effort).toBe('low')
   expect(asked[0]?.prompt).toContain('Uploads drop on bad wifi.')
   expect((held.held.get('reviews')?.value as { summary: string }[])[0]?.summary).toBe('Adds retries. Fixes drops.')
 })

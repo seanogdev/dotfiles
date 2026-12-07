@@ -376,6 +376,7 @@ async function summarise($: Api, review: Review) {
   })()
   const reply = await $.model.complete({
     model: 'haiku',
+    effort: 'low',
     system: SUMMARY_SYSTEM,
     prompt: summaryPrompt(review.title, body, diff.exitCode === 0 ? diff.stdout : ''),
     maxTokens: 300,
