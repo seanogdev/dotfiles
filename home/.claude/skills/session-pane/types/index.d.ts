@@ -19,8 +19,19 @@ export type Pr = {
   merge: string
 }
 
+export type Review = {
+  number: number
+  title: string
+  url: string
+  repo: string
+  author: string
+  updatedAt: string
+  isDraft: boolean
+  summary: string | null
+}
+
 declare module 'claude-code' {
   interface PluginState {
-    'session-pane': { repo: Repo | null; ports: number[]; changes: Change[]; skills: Record<string, SkillRun>; pr: Shaped<Pr | null>; sessions: Session[]; ending: boolean }
+    'session-pane': { repo: Repo | null; ports: number[]; changes: Change[]; skills: Record<string, SkillRun>; pr: Shaped<Pr | null>; sessions: Session[]; ending: boolean; reviews: Review[] }
   }
 }

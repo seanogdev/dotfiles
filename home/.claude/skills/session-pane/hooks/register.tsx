@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Hook, Register, VcsChange, VcsDiffFile } from 'claude-code'
 
-import type { Change, ChangeStatus, Checks, Pr, Repo, Session, SkillRun } from '../types'
+import type { Change, ChangeStatus, Checks, Pr, Repo, Review, Session, SkillRun } from '../types'
 
 type Api = Parameters<Hook<'session.start'>>[0]
 
@@ -12,6 +12,7 @@ const skills = atom({ plugin: 'session-pane', key: 'skills' } as const, {})
 const sessions = atom({ plugin: 'session-pane', key: 'sessions' } as const, [])
 const pr = atom({ plugin: 'session-pane', key: 'pr' } as const, null, { shape: 'pr-2' })
 const ending = atom({ plugin: 'session-pane', key: 'ending' } as const, false)
+const reviews = atom({ plugin: 'session-pane', key: 'reviews' } as const, [])
 
 const PANE = 'session'
 const REFRESH_MS = 60_000
@@ -67,6 +68,12 @@ const SESSION_STATES: Record<string, { glyph: string; colour: string }> = {
   done: { glyph: '✓', colour: 'green' },
   idle: { glyph: '✓', colour: 'green' },
 }
+const REVIEW_FIELDS = 'number,title,url,repository,author,updatedAt,isDraft'
+const MAX_REVIEWS = 8
+const MAX_DIFF = 20_000
+const SUMMARIES_KEY = 'review-summaries'
+const SUMMARY_SYSTEM =
+  'You summarise GitHub pull requests for a reviewer. Answer in exactly two plain sentences: what the PR changes and why. No preamble, no markdown.'
 const CARD_MIN = 36
 const CARD_GAP = 2
 
@@ -237,6 +244,48 @@ export const parsePr = (output: string): Pr | null => {
   }
 }
 
+type RawReview = {
+  number: number
+  title: string
+  url: string
+  repository?: { nameWithOwner?: string }
+  author?: { login?: string }
+  updatedAt: string
+  isDraft?: boolean
+}
+
+export const parseReviews = (output: string, summaries: Record<string, string> = {}): Review[] => {
+  try {
+    return (JSON.parse(output) as RawReview[]).slice(0, MAX_REVIEWS).map(raw => {
+      const review = {
+        number: raw.number,
+        title: raw.title,
+        url: raw.url,
+        repo: raw.repository?.nameWithOwner ?? '',
+        author: raw.author?.login ?? '',
+        updatedAt: raw.updatedAt,
+        isDraft: !!raw.isDraft,
+        summary: null,
+      }
+      return { ...review, summary: summaries[summaryKey(review)] ?? null }
+    })
+  } catch {
+    return []
+  }
+}
+
+export const summaryKey = (review: Pick<Review, 'url' | 'updatedAt'>) => `${review.url}@${review.updatedAt}`
+
+export const age = (updatedAt: string, now: number) => {
+  const minutes = Math.max(0, Math.floor((now - Date.parse(updatedAt)) / 60_000))
+  if (minutes < 60) return `${minutes}m`
+  if (minutes < 60 * 24) return `${Math.floor(minutes / 60)}h`
+  return `${Math.floor(minutes / (60 * 24))}d`
+}
+
+export const summaryPrompt = (title: string, body: string, diff: string) =>
+  [`Title: ${title}`, `Description:\n${body.trim() || '(none)'}`, `Diff${diff.length > MAX_DIFF ? ' (truncated)' : ''}:\n${diff.slice(0, MAX_DIFF)}`].join('\n\n')
+
 const label = (value: string) => value.charAt(0) + value.slice(1).toLowerCase().replaceAll('_', ' ')
 
 export const stateColour = (state: string) => STATE_COLOURS[state] ?? 'white'
@@ -304,6 +353,58 @@ async function readPr($: Api, current: Repo): Promise<Pr | null> {
     timeoutMs: 15000,
   })
   return exitCode === 0 ? parsePr(stdout) : null
+}
+
+async function summarise($: Api, review: Review) {
+  const gh = (...args: string[]) => $.process.run(['gh', 'pr', ...args, review.url], { timeoutMs: 30000 })
+  const [view, diff] = await Promise.all([gh('view', '--json', 'body'), gh('diff')])
+  if (view.exitCode !== 0) return null
+  const body = (() => {
+    try {
+      return (JSON.parse(view.stdout).body as string | null) ?? ''
+    } catch {
+      return ''
+    }
+  })()
+  const reply = await $.model.complete({
+    model: 'haiku',
+    system: SUMMARY_SYSTEM,
+    prompt: summaryPrompt(review.title, body, diff.exitCode === 0 ? diff.stdout : ''),
+    maxTokens: 300,
+    timeoutMs: 60000,
+  })
+  return reply.isAnswered ? reply.text.trim() : null
+}
+
+let isSummarising = false
+
+async function refreshReviews($: Api) {
+  if (isSummarising) return
+  isSummarising = true
+  try {
+    const { exitCode, stdout } = await $.process.run(
+      ['gh', 'search', 'prs', '--review-requested=@me', '--state=open', '--sort=updated', '--json', REVIEW_FIELDS, '--limit', String(MAX_REVIEWS)],
+      { timeoutMs: 20000 },
+    )
+    if (exitCode !== 0) return
+    const stored = ((await $.store.get(SUMMARIES_KEY)) ?? {}) as Record<string, string>
+    const found = parseReviews(stdout, stored)
+    await update($, reviews, () => found)
+    const summaries = Object.fromEntries(found.filter(review => review.summary).map(review => [summaryKey(review), review.summary!]))
+    await Promise.all(
+      found
+        .filter(review => !review.summary)
+        .map(async review => {
+          const summary = await summarise($, review)
+          if (!summary) return
+          summaries[summaryKey(review)] = summary
+          await update($, reviews, list => list.map(other => (other.url === review.url ? { ...other, summary } : other)))
+        }),
+    )
+    await $.store.set(SUMMARIES_KEY, summaries)
+  } finally {
+    isSummarising = false
+  }
 }
 
 async function readSessions($: Api): Promise<Session[]> {
@@ -434,6 +535,10 @@ async function refreshShown($: Api) {
   if (await isPaneShown($)) await refresh($)
 }
 
+async function refreshReviewsShown($: Api) {
+  if (await isPaneShown($)) await refreshReviews($)
+}
+
 async function openPane($: Api) {
   const session = (await $.env.get('SESSION_LABEL'))?.trim()
   return $.ui.open({ id: PANE, title: session || 'Session', backgroundColor: 'black' })
@@ -445,6 +550,8 @@ export const register: Register = on => {
     await $.command.register({ name: 'session-pane', description: 'Show or hide the session pane' })
     void openPane($)
     $.clock.every(REFRESH_MS, () => void refreshShown($))
+    $.clock.every(REFRESH_MS, () => void refreshReviewsShown($))
+    void refreshReviews($)
     await refresh($)
     return result
   })
@@ -475,7 +582,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Link, Text } = $.ui.resolve(e)
-    const [current, listening, edited, runs, open, colour, name, program, rexBin, rexBlock, background, configDir] = await Promise.all([
+    const [current, listening, edited, runs, open, colour, name, program, rexBin, rexBlock, background, configDir, awaiting] = await Promise.all([
       read($, repo),
       read($, ports),
       read($, changes),
@@ -488,6 +595,7 @@ export const register: Register = on => {
       $.env.get('REX_BLOCK'),
       read($, sessions),
       $.env.get('CLAUDE_CONFIG_DIR'),
+      read($, reviews),
     ])
     const badge = parseColour(colour)
     const session = badge && name?.trim() && (
@@ -530,11 +638,41 @@ export const register: Register = on => {
       </Box>
     )
 
+    const now = Date.now()
+    const awaitingReview = awaiting.length > 0 && (
+      <Box flexDirection="column" borderStyle="round" borderColor="cyan" paddingX={1}>
+        <Box justifyContent="space-between" gap={1}>
+          <Text bold color="cyan">{`󰈈 Awaiting your review ${awaiting.length}`}</Text>
+          <Button key="refresh-reviews" plain label="↻ Refresh" onPress={() => void refreshReviews($)} />
+        </Box>
+        {awaiting.map(review => (
+          <Box key={review.url} flexDirection="column">
+            <Box gap={1}>
+              <Box flexShrink={0}>
+                <Link href={review.url} label={`${review.repo.split('/').at(-1)}#${review.number}`} />
+              </Box>
+              <Box flexGrow={1} flexShrink={1}>
+                <Text bold dimColor={review.isDraft} wrap="truncate-end">{review.title}</Text>
+              </Box>
+              <Box flexShrink={0} gap={1}>
+                <Text color="blue" wrap="truncate-end">{`@${review.author}`}</Text>
+                <Text dimColor>{age(review.updatedAt, now)}</Text>
+              </Box>
+            </Box>
+            <Box paddingLeft={2}>
+              <Text dimColor wrap="wrap">{review.summary ?? 'Summarising…'}</Text>
+            </Box>
+          </Box>
+        ))}
+      </Box>
+    )
+
     if (!current)
       return (
         <Box flexDirection="column" rowGap={1}>
           {session}
           {others}
+          {awaitingReview}
           <Text dimColor>Not in a git repository.</Text>
         </Box>
       )
@@ -657,6 +795,7 @@ export const register: Register = on => {
             </Box>
           </Box>
         </Box>
+        {awaitingReview}
       </Box>
     )
   })

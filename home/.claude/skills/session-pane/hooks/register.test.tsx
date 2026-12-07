@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { actions, cardWidth, checkBar, countChecks, endLabels, endLaterCommand, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, parseSessions, settle, terminal, toChanges } from './register'
+import { actions, age, cardWidth, checkBar, countChecks, endLabels, endLaterCommand, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, parseReviews, parseSessions, settle, summaryKey, summaryPrompt, terminal, toChanges } from './register'
 
 const PANE = {
   plugin: 'session-pane',
@@ -11,7 +11,7 @@ const PANE = {
 } as const
 const worktree = { root: '/r/.claude/worktrees/x', branch: 'x', isDefault: false, isWorktree: true, github: 'https://github.com/o/r' }
 
-const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], changes: [], skills: {}, pr: null, sessions: [], ending: false }
+const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], changes: [], skills: {}, pr: null, sessions: [], ending: false, reviews: [] }
 const noEnv = () => ({ value: undefined })
 const store = (values: Record<string, unknown>) => {
   const held = new Map(Object.entries({ ...DEFAULTS, ...values }).map(([key, value]) => [key, { value, version: 1 }]))
@@ -620,4 +620,86 @@ test('a turn ends the skills that ran, leaving queued ones and a ship still watc
   const runs = { ship: 'running', 'address-pr': 'running', 'git-cleanup': 'queued' } as const
   expect(settle(runs, false)).toEqual({ 'git-cleanup': 'queued' })
   expect(settle(runs, true)).toEqual({ ship: 'running', 'git-cleanup': 'queued' })
+})
+
+const awaiting = {
+  number: 42,
+  title: 'Add retries to the uploader',
+  url: 'https://github.com/o/api/pull/42',
+  repo: 'o/api',
+  author: 'sam',
+  updatedAt: '2026-12-07T10:00:00Z',
+  isDraft: false,
+  summary: 'Retries failed uploads three times. It stops lost files on flaky networks.',
+}
+const searchOutput = JSON.stringify([
+  { number: 42, title: awaiting.title, url: awaiting.url, repository: { nameWithOwner: 'o/api' }, author: { login: 'sam' }, updatedAt: awaiting.updatedAt, isDraft: false },
+])
+
+test('PRs awaiting review list with their summaries', async ($, on) => {
+  on('env.get', noEnv)
+  on('state.get', seed({ repo: worktree, reviews: [awaiting] }))
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Link', label: 'api#42' })).toBeTruthy()
+  expect(await ui.find({ text: /Retries failed uploads/ })).toBeTruthy()
+  expect(await ui.find({ text: /@sam/ })).toBeTruthy()
+})
+
+test('a PR not yet summarised says so', async ($, on) => {
+  on('env.get', noEnv)
+  on('state.get', seed({ reviews: [{ ...awaiting, summary: null }] }))
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ text: /Summarising…/ })).toBeTruthy()
+})
+
+test('Refresh searches for review requests and summarises new PRs with Haiku', async ($, on) => {
+  const held = store({ repo: worktree, reviews: [awaiting] })
+  const runs: string[][] = []
+  const asked: { model?: string; prompt: string }[] = []
+  on('env.get', noEnv)
+  on('state.get', held.get)
+  on('state.set', held.set)
+  on('store.get', () => ({ value: undefined }))
+  on('store.set', () => ({ value: undefined }))
+  on('process.run', (_, e) => {
+    runs.push(e.argv)
+    const stdout = e.argv[1] === 'search' ? searchOutput : e.argv[2] === 'view' ? JSON.stringify({ body: 'Uploads drop on bad wifi.' }) : '+retry()'
+    return { value: { exitCode: 0, stdout, stderr: '' } }
+  })
+  on('model.complete', (_, e) => {
+    asked.push({ model: e.model, prompt: e.prompt })
+    return { value: { isAnswered: true, text: ' Adds retries. Fixes drops. ', usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }, model: 'haiku' } }
+  })
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'refresh-reviews' })
+  for (let i = 0; i < 10; i++) await tick()
+
+  expect(runs[0]).toContain('--review-requested=@me')
+  expect(asked[0]?.model).toBe('haiku')
+  expect(asked[0]?.prompt).toContain('Uploads drop on bad wifi.')
+  expect((held.held.get('reviews')?.value as { summary: string }[])[0]?.summary).toBe('Adds retries. Fixes drops.')
+})
+
+test('a stored summary is reused while the PR is unchanged', () => {
+  const [review] = parseReviews(searchOutput, { [summaryKey(awaiting)]: 'Cached.' })
+  expect(review?.summary).toBe('Cached.')
+  expect(parseReviews(searchOutput, {})[0]?.summary).toBe(null)
+  expect(parseReviews('not json')).toEqual([])
+})
+
+test('ages read in minutes, hours, then days', () => {
+  const at = Date.parse('2026-12-07T10:00:00Z')
+  expect(age('2026-12-07T09:55:00Z', at)).toBe('5m')
+  expect(age('2026-12-07T07:00:00Z', at)).toBe('3h')
+  expect(age('2026-12-04T10:00:00Z', at)).toBe('3d')
+})
+
+test('a long diff is cut and marked truncated', () => {
+  const prompt = summaryPrompt('T', '', 'x'.repeat(30_000))
+  expect(prompt).toContain('Diff (truncated)')
+  expect(prompt).toContain('(none)')
+  expect(prompt.length).toBeLessThan(21_000)
 })
