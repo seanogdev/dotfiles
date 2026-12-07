@@ -3,6 +3,6 @@
 - `fish` is the default shell. Use `bash` for scripts and commands that need it.
 - In a worktree session, run each git command as its own Bash call from the current directory, with no `cd`, `-C`, `$(git …)` or heredoc around it. A subagent's directory resets between calls, so a subagent starts each command with `cd <worktree> &&` instead.
 - When you remove something, remove it fully. Do not leave a note that says it is gone.
-- To add media to a pull request, use `gh pr create --attach '<file>#<alt text>'`. Do not upload them a different way.
+- `gh pr create`, `gh pr edit` and `gh pr comment` upload images and videos with `--attach '<file>#<alt text>'`. A `![alt](./file.png)` reference in the body becomes the uploaded file.
 - For a background task that runs more than a couple of minutes, always give the user live progress: where it is (step N of M, cases done), time elapsed, and an estimate of time left. Without it they cannot tell how long it will take. Check that it is still advancing (log growth, CPU) instead of assuming it is.
 - Write a project `AGENTS.md` with only what the repo cannot show: unwritten conventions, the reasons behind choices, gotchas. Leave out anything a config, script or linter already states or enforces.
