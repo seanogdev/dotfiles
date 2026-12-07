@@ -8,7 +8,7 @@
       "skillPath": "skills/address-pr/SKILL.md",
       "skillFolderHash": "cd71472d7fe526dcd655c266e768049e00b43e34",
       "installedAt": "2026-10-05T15:50:46Z",
-      "updatedAt": "2026-12-04T10:55:05Z"
+      "updatedAt": "2026-12-07T10:44:08Z"
     },
     "agent-browser": {
       "source": "vercel-labs/agent-browser",
@@ -17,7 +17,7 @@
       "skillPath": "skills/agent-browser/SKILL.md",
       "skillFolderHash": "d75a393c9a371295c6d6be46c34938e76ef21184",
       "installedAt": "2026-04-29T17:22:22Z",
-      "updatedAt": "2026-12-03T21:51:13Z"
+      "updatedAt": "2026-12-07T10:44:11Z"
     },
     "approve-prs": {
       "source": "seanogdev/skills",
@@ -26,7 +26,7 @@
       "skillPath": "skills/approve-prs/SKILL.md",
       "skillFolderHash": "7ffde6933648bb4d4a21bb902993b5ea3377f014",
       "installedAt": "2026-11-02T11:27:12Z",
-      "updatedAt": "2026-12-03T21:51:18Z"
+      "updatedAt": "2026-12-07T10:44:16Z"
     },
     "arena": {
       "source": "cursor/plugins",
@@ -35,16 +35,7 @@
       "skillPath": "pstack/skills/arena/SKILL.md",
       "skillFolderHash": "817d869a7b0080e9c13871da8fa7166a70ff496a",
       "installedAt": "2026-12-04T11:23:22Z",
-      "updatedAt": "2026-12-04T11:23:22Z"
-    },
-    "code-deep": {
-      "source": "seanogdev/skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/seanogdev/skills.git",
-      "skillPath": "skills/code-deep/SKILL.md",
-      "skillFolderHash": "7e9c9a8bb51b44caeb41ae76bf51bcfd3a61ed1a",
-      "installedAt": "2026-09-30T10:26:51Z",
-      "updatedAt": "2026-12-03T21:51:22Z"
+      "updatedAt": "2026-12-07T10:44:20Z"
     },
     "engineering/code-review": {
       "source": "mattpocock/skills",
@@ -53,7 +44,7 @@
       "skillPath": "skills/engineering/code-review/SKILL.md",
       "skillFolderHash": "6d6cf9478ad19b95ad74071570d8298edc748fcc",
       "installedAt": "2026-07-11T00:46:27Z",
-      "updatedAt": "2026-12-03T21:51:25Z",
+      "updatedAt": "2026-12-07T10:44:23Z",
       "pinnedRef": "main"
     },
     "engineering/codebase-design": {
@@ -63,7 +54,7 @@
       "skillPath": "skills/engineering/codebase-design/SKILL.md",
       "skillFolderHash": "4cbe1c131e1ea54109cb1e4e5f3c505810db6606",
       "installedAt": "2026-09-26T11:12:24Z",
-      "updatedAt": "2026-12-03T21:51:29Z",
+      "updatedAt": "2026-12-07T10:44:26Z",
       "pinnedRef": "main"
     },
     "engineering/domain-modeling": {
@@ -71,9 +62,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/mattpocock/skills.git",
       "skillPath": "skills/engineering/domain-modeling/SKILL.md",
-      "skillFolderHash": "e6ad07cda2c7debcb9cdcf796d6101898b4eb158",
+      "skillFolderHash": "6e2e1a485c9806f700102f7da1a5b0fa8a851dda",
       "installedAt": "2026-09-01T20:15:38Z",
-      "updatedAt": "2026-12-03T21:51:32Z",
+      "updatedAt": "2026-12-07T10:44:30Z",
       "pinnedRef": "main"
     },
     "engineering/implement": {
@@ -81,9 +72,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/mattpocock/skills.git",
       "skillPath": "skills/engineering/implement/SKILL.md",
-      "skillFolderHash": "40ddffb52da65368e3377acaa3fbc7b5683dc304",
+      "skillFolderHash": "32be9fae74e687e927c5ed2c7ebe72e8ba40180b",
       "installedAt": "2026-07-11T00:46:32Z",
-      "updatedAt": "2026-12-03T21:51:35Z",
+      "updatedAt": "2026-12-07T10:44:33Z",
       "pinnedRef": "main"
     },
     "engineering/improve-codebase-architecture": {
@@ -91,9 +82,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/mattpocock/skills.git",
       "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
-      "skillFolderHash": "587147dd230da299cc5e84971cb0a33f6676f8a6",
+      "skillFolderHash": "008e786d49ce1d7deac4d74ca3c39e95741d44a9",
       "installedAt": "2026-04-29T22:06:24Z",
-      "updatedAt": "2026-12-03T21:51:38Z",
+      "updatedAt": "2026-12-07T10:44:36Z",
       "pinnedRef": "main"
     },
     "engineering/pr": {
@@ -103,7 +94,7 @@
       "skillPath": "skills/engineering/pr/SKILL.md",
       "skillFolderHash": "00b896d811adffad747c7ca30078d909d60c7f93",
       "installedAt": "2026-09-26T11:04:44Z",
-      "updatedAt": "2026-12-03T21:51:42Z",
+      "updatedAt": "2026-12-07T10:44:39Z",
       "pinnedRef": "main"
     },
     "engineering/retro": {
@@ -111,9 +102,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/mattpocock/skills.git",
       "skillPath": "skills/engineering/retro/SKILL.md",
-      "skillFolderHash": "335c1862a43da9d629abafdb79ca0c0de118be08",
+      "skillFolderHash": "b7bdff12ff1cf78179978ea0d316cff643b0cbc7",
       "installedAt": "2026-09-30T10:26:02Z",
-      "updatedAt": "2026-12-03T21:51:45Z",
+      "updatedAt": "2026-12-07T10:44:42Z",
       "pinnedRef": "main"
     },
     "engineering/setup-matt-pocock-skills": {
@@ -121,9 +112,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/mattpocock/skills.git",
       "skillPath": "skills/engineering/setup-matt-pocock-skills/SKILL.md",
-      "skillFolderHash": "8e84dff43af9700ba6a73989d1e23b56a69eedc2",
+      "skillFolderHash": "7379433cdc4d65a022cf6747153be29e38a54fbf",
       "installedAt": "2026-07-11T00:46:43Z",
-      "updatedAt": "2026-12-03T21:51:49Z",
+      "updatedAt": "2026-12-07T10:44:47Z",
       "pinnedRef": "main"
     },
     "engineering/tdd": {
@@ -133,7 +124,7 @@
       "skillPath": "skills/engineering/tdd/SKILL.md",
       "skillFolderHash": "667dbdd00c09d0e2189e082986e6a4d61a67c2a6",
       "installedAt": "2026-07-11T00:46:46Z",
-      "updatedAt": "2026-12-03T21:51:53Z",
+      "updatedAt": "2026-12-07T10:44:50Z",
       "pinnedRef": "main"
     },
     "engineering/to-spec": {
@@ -143,7 +134,7 @@
       "skillPath": "skills/engineering/to-spec/SKILL.md",
       "skillFolderHash": "136b9651747cfccbfbb7c50a6b0dfb757e7547d2",
       "installedAt": "2026-07-11T00:46:49Z",
-      "updatedAt": "2026-12-03T21:51:56Z",
+      "updatedAt": "2026-12-07T10:44:53Z",
       "pinnedRef": "main"
     },
     "engineering/to-tickets": {
@@ -153,7 +144,7 @@
       "skillPath": "skills/engineering/to-tickets/SKILL.md",
       "skillFolderHash": "bf9012dd0781987ec693a52e3820f0dffc954824",
       "installedAt": "2026-07-11T00:46:53Z",
-      "updatedAt": "2026-12-03T21:51:59Z",
+      "updatedAt": "2026-12-07T10:44:57Z",
       "pinnedRef": "main"
     },
     "engineering/wayfinder": {
@@ -161,9 +152,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/mattpocock/skills.git",
       "skillPath": "skills/engineering/wayfinder/SKILL.md",
-      "skillFolderHash": "25da74eadc3e388b2f2a2cc716f3d44b2fb9dfe0",
+      "skillFolderHash": "c07afab997657c6a95f4a26bc335d6bc431e81a9",
       "installedAt": "2026-07-11T00:46:56Z",
-      "updatedAt": "2026-12-03T21:52:02Z",
+      "updatedAt": "2026-12-07T10:45:00Z",
       "pinnedRef": "main"
     },
     "git-cleanup": {
@@ -173,7 +164,16 @@
       "skillPath": "skills/git-cleanup/SKILL.md",
       "skillFolderHash": "6e9dad876dfab7b9f83eace67b245a0434d9b00b",
       "installedAt": "2026-11-25T17:25:24Z",
-      "updatedAt": "2026-12-04T12:52:30Z"
+      "updatedAt": "2026-12-07T10:45:03Z"
+    },
+    "improve-performance": {
+      "source": "seanogdev/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/seanogdev/skills.git",
+      "skillPath": "skills/improve-performance/SKILL.md",
+      "skillFolderHash": "82f738c0502da133f6c56351eddb013b045cb986",
+      "installedAt": "2026-12-07T10:43:57Z",
+      "updatedAt": "2026-12-07T10:45:07Z"
     },
     "productivity/grill-me": {
       "source": "mattpocock/skills",
@@ -182,7 +182,7 @@
       "skillPath": "skills/productivity/grill-me/SKILL.md",
       "skillFolderHash": "3df14e2d3a89459bf300614be9247e3ce74798f8",
       "installedAt": "2026-04-29T22:06:26Z",
-      "updatedAt": "2026-12-03T21:52:08Z",
+      "updatedAt": "2026-12-07T10:45:10Z",
       "pinnedRef": "main"
     },
     "productivity/grilling": {
@@ -190,9 +190,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/mattpocock/skills.git",
       "skillPath": "skills/productivity/grilling/SKILL.md",
-      "skillFolderHash": "f551b6e0d219fdda0b6abf277f8f915b3127d1e9",
+      "skillFolderHash": "cc8ff87b358cf0330007c7538574bc274154869a",
       "installedAt": "2026-07-11T00:47:01Z",
-      "updatedAt": "2026-12-03T21:52:11Z",
+      "updatedAt": "2026-12-07T10:45:13Z",
       "pinnedRef": "main"
     },
     "productivity/handoff": {
@@ -200,9 +200,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/mattpocock/skills.git",
       "skillPath": "skills/productivity/handoff/SKILL.md",
-      "skillFolderHash": "ce24892bd2d4b9e7fd5ac9b95c03175e18bef388",
+      "skillFolderHash": "44fecd2acde867438e5373f50921487af6313a83",
       "installedAt": "2026-05-23T00:22:48Z",
-      "updatedAt": "2026-12-03T21:52:14Z",
+      "updatedAt": "2026-12-07T10:45:16Z",
       "pinnedRef": "main"
     },
     "productivity/writing-for-agents": {
@@ -212,7 +212,7 @@
       "skillPath": "skills/productivity/writing-for-agents/SKILL.md",
       "skillFolderHash": "ad2925850efb8973a72d2e666f7a975f9a2d4a9b",
       "installedAt": "2026-09-30T10:26:40Z",
-      "updatedAt": "2026-12-03T21:52:18Z",
+      "updatedAt": "2026-12-07T10:45:19Z",
       "pinnedRef": "main"
     },
     "resolve-conflicts": {
@@ -222,7 +222,7 @@
       "skillPath": "skills/resolve-conflicts/SKILL.md",
       "skillFolderHash": "9876d078aab1bb0e945f1ca9793e2b4d872dcffa",
       "installedAt": "2026-10-02T16:02:59Z",
-      "updatedAt": "2026-12-03T21:52:22Z"
+      "updatedAt": "2026-12-07T10:45:24Z"
     },
     "ship": {
       "source": "seanogdev/skills",
@@ -231,7 +231,7 @@
       "skillPath": "skills/ship/SKILL.md",
       "skillFolderHash": "9233f2561ee2c0fd5ed63b1518ececd3d5002bbb",
       "installedAt": "2026-12-03T11:12:03Z",
-      "updatedAt": "2026-12-04T19:38:33Z"
+      "updatedAt": "2026-12-07T10:45:28Z"
     },
     "to-markdown": {
       "source": "seanogdev/skills",
@@ -240,7 +240,7 @@
       "skillPath": "skills/to-markdown/SKILL.md",
       "skillFolderHash": "31364f7d9c5721bda4f04b4d15ae975124d9ae2e",
       "installedAt": "2026-10-02T16:06:52Z",
-      "updatedAt": "2026-12-03T21:52:30Z"
+      "updatedAt": "2026-12-07T10:45:31Z"
     },
     "ui-deslop": {
       "source": "seanogdev/skills",
@@ -249,7 +249,7 @@
       "skillPath": "skills/ui-deslop/SKILL.md",
       "skillFolderHash": "0b8c066d588c093eb56aa77abefd4f6c2e77bcd2",
       "installedAt": "2026-12-06T14:51:17Z",
-      "updatedAt": "2026-12-06T14:51:17Z"
+      "updatedAt": "2026-12-07T10:45:35Z"
     },
     "ultra-implement": {
       "source": "seanogdev/skills",
@@ -258,7 +258,7 @@
       "skillPath": "skills/ultra-implement/SKILL.md",
       "skillFolderHash": "350da38e0e9a05c2bc5501024a42ea5a6f2ebe5d",
       "installedAt": "2026-10-19T09:52:10Z",
-      "updatedAt": "2026-12-03T21:52:35Z"
+      "updatedAt": "2026-12-07T10:45:40Z"
     },
     "update-address-pr": {
       "source": "seanogdev/skills",
@@ -267,7 +267,7 @@
       "skillPath": ".claude/skills/update-address-pr/SKILL.md",
       "skillFolderHash": "b4756dd698b4f6f586f296ccc7163af758ed0b41",
       "installedAt": "2026-11-23T19:17:19Z",
-      "updatedAt": "2026-12-03T21:52:39Z"
+      "updatedAt": "2026-12-07T10:45:44Z"
     }
   }
 }
