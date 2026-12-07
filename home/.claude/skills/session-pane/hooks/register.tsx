@@ -69,7 +69,8 @@ const SESSION_STATES: Record<string, { glyph: string; colour: string }> = {
   idle: { glyph: '✓', colour: 'green' },
 }
 const REVIEW_FIELDS = 'number,title,url,repository,author,updatedAt,isDraft'
-const MAX_REVIEWS = 8
+const MAX_REVIEWS = 30
+const SUMMARY_CONCURRENCY = 4
 const MAX_DIFF = 20_000
 const SUMMARIES_KEY = 'review-summaries'
 const SUMMARY_SYSTEM =
@@ -274,6 +275,13 @@ export const parseReviews = (output: string, summaries: Record<string, string> =
   }
 }
 
+export const inBatches = async <T,>(items: T[], size: number, work: (item: T) => Promise<void>) => {
+  const queue = [...items]
+  await Promise.all(Array.from({ length: Math.min(size, queue.length) }, async () => {
+    for (let item = queue.shift(); item !== undefined; item = queue.shift()) await work(item)
+  }))
+}
+
 export const summaryKey = (review: Pick<Review, 'url' | 'updatedAt'>) => `${review.url}@${review.updatedAt}`
 
 export const age = (updatedAt: string, now: number) => {
@@ -391,15 +399,15 @@ async function refreshReviews($: Api) {
     const found = parseReviews(stdout, stored)
     await update($, reviews, () => found)
     const summaries = Object.fromEntries(found.filter(review => review.summary).map(review => [summaryKey(review), review.summary!]))
-    await Promise.all(
-      found
-        .filter(review => !review.summary)
-        .map(async review => {
-          const summary = await summarise($, review)
-          if (!summary) return
-          summaries[summaryKey(review)] = summary
-          await update($, reviews, list => list.map(other => (other.url === review.url ? { ...other, summary } : other)))
-        }),
+    await inBatches(
+      found.filter(review => !review.summary),
+      SUMMARY_CONCURRENCY,
+      async review => {
+        const summary = await summarise($, review)
+        if (!summary) return
+        summaries[summaryKey(review)] = summary
+        await update($, reviews, list => list.map(other => (other.url === review.url ? { ...other, summary } : other)))
+      },
     )
     await $.store.set(SUMMARIES_KEY, summaries)
   } finally {
@@ -645,25 +653,27 @@ export const register: Register = on => {
           <Text bold color="cyan">{`󰈈 Awaiting your review ${awaiting.length}`}</Text>
           <Button key="refresh-reviews" plain label="↻ Refresh" onPress={() => void refreshReviews($)} />
         </Box>
-        {awaiting.map(review => (
-          <Box key={review.url} flexDirection="column">
-            <Box gap={1}>
-              <Box flexShrink={0}>
-                <Link href={review.url} label={`${review.repo.split('/').at(-1)}#${review.number}`} />
+        <Box overflowY="scroll" flexDirection="column">
+          {awaiting.map(review => (
+            <Box key={review.url} flexDirection="column">
+              <Box gap={1}>
+                <Box flexShrink={0}>
+                  <Link href={review.url} label={`${review.repo.split('/').at(-1)}#${review.number}`} />
+                </Box>
+                <Box flexGrow={1} flexShrink={1}>
+                  <Text bold dimColor={review.isDraft} wrap="truncate-end">{review.title}</Text>
+                </Box>
+                <Box flexShrink={0} gap={1}>
+                  <Text color="blue" wrap="truncate-end">{`@${review.author}`}</Text>
+                  <Text dimColor>{age(review.updatedAt, now)}</Text>
+                </Box>
               </Box>
-              <Box flexGrow={1} flexShrink={1}>
-                <Text bold dimColor={review.isDraft} wrap="truncate-end">{review.title}</Text>
-              </Box>
-              <Box flexShrink={0} gap={1}>
-                <Text color="blue" wrap="truncate-end">{`@${review.author}`}</Text>
-                <Text dimColor>{age(review.updatedAt, now)}</Text>
+              <Box paddingLeft={2}>
+                <Text dimColor wrap="wrap">{review.summary ?? 'Summarising…'}</Text>
               </Box>
             </Box>
-            <Box paddingLeft={2}>
-              <Text dimColor wrap="wrap">{review.summary ?? 'Summarising…'}</Text>
-            </Box>
-          </Box>
-        ))}
+          ))}
+        </Box>
       </Box>
     )
 

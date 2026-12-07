@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { actions, age, cardWidth, checkBar, countChecks, endLabels, endLaterCommand, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, parseReviews, parseSessions, settle, summaryKey, summaryPrompt, terminal, toChanges } from './register'
+import { actions, age, cardWidth, inBatches, checkBar, countChecks, endLabels, endLaterCommand, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, parseReviews, parseSessions, settle, summaryKey, summaryPrompt, terminal, toChanges } from './register'
 
 const PANE = {
   plugin: 'session-pane',
@@ -644,6 +644,7 @@ test('PRs awaiting review list with their summaries', async ($, on) => {
   expect(await ui.find({ type: 'Link', label: 'api#42' })).toBeTruthy()
   expect(await ui.find({ text: /Retries failed uploads/ })).toBeTruthy()
   expect(await ui.find({ text: /@sam/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Box', overflowY: 'scroll' })).toBeTruthy()
 })
 
 test('a PR not yet summarised says so', async ($, on) => {
@@ -702,4 +703,18 @@ test('a long diff is cut and marked truncated', () => {
   expect(prompt).toContain('Diff (truncated)')
   expect(prompt).toContain('(none)')
   expect(prompt.length).toBeLessThan(21_000)
+})
+
+test('summaries run a few at a time and all finish', async () => {
+  let running = 0
+  let peak = 0
+  const done: number[] = []
+  await inBatches([1, 2, 3, 4, 5, 6, 7, 8, 9], 4, async n => {
+    peak = Math.max(peak, ++running)
+    await tick()
+    running--
+    done.push(n)
+  })
+  expect(peak).toBe(4)
+  expect(done.sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9])
 })
