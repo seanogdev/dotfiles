@@ -31,10 +31,11 @@ export type Review = {
 }
 
 export type ReviewScope = 'me' | 'teams'
+export type PanelId = 'sessions' | 'pr' | 'changes' | 'skills' | 'reviews'
 export type ReviewLists = Record<ReviewScope, Review[] | null>
 
 declare module 'claude-code' {
   interface PluginState {
-    'session-pane': { repo: Repo | null; ports: number[]; changes: Change[]; skills: Record<string, SkillRun>; pr: Shaped<Pr | null>; sessions: Session[]; ending: boolean; reviews: Shaped<ReviewLists>; reviewScope: ReviewScope }
+    'session-pane': { repo: Repo | null; ports: number[]; changes: Change[]; skills: Record<string, SkillRun>; pr: Shaped<Pr | null>; sessions: Session[]; ending: boolean; reviews: Shaped<ReviewLists>; reviewScope: ReviewScope; collapsed: PanelId[] }
   }
 }

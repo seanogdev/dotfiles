@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { actions, age, cardWidth, inBatches, checkBar, countChecks, endLabels, endLaterCommand, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, parseReviews, parseSessions, settle, summaryKey, summaryPrompt, bullets, detailsQuery, parseDetails, terminal, toChanges } from './register'
+import { actions, age, cardWidth, inBatches, checkBar, countChecks, endLabels, endLaterCommand, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, parseReviews, parseSessions, settle, summaryKey, summaryPrompt, bullets, toggled, detailsQuery, parseDetails, terminal, toChanges } from './register'
 
 const PANE = {
   plugin: 'session-pane',
@@ -11,7 +11,7 @@ const PANE = {
 } as const
 const worktree = { root: '/r/.claude/worktrees/x', branch: 'x', isDefault: false, isWorktree: true, github: 'https://github.com/o/r' }
 
-const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], changes: [], skills: {}, pr: null, sessions: [], ending: false, reviews: { shape: 'review-lists', value: { me: null, teams: null } }, reviewScope: 'me' }
+const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], changes: [], skills: {}, pr: null, sessions: [], ending: false, reviews: { shape: 'review-lists', value: { me: null, teams: null } }, reviewScope: 'me', collapsed: [] }
 const noEnv = () => ({ value: undefined })
 const store = (values: Record<string, unknown>) => {
   const held = new Map(Object.entries({ ...DEFAULTS, ...values }).map(([key, value]) => [key, { value, version: 1 }]))
@@ -683,6 +683,44 @@ test('PRs awaiting review list with their summaries', async ($, on) => {
   expect(await ui.find({ type: 'Link', label: 'api#42' })).toBeTruthy()
   expect(await ui.find({ text: /Retries failed uploads/ })).toBeTruthy()
   expect(await ui.find({ text: /@sam/ })).toBeTruthy()
+})
+
+test('a panel collapses to its header, and the choice is saved for the next session', async ($, on) => {
+  const held = store({ repo: worktree })
+  const saved: unknown[] = []
+  on('env.get', noEnv)
+  on('state.get', held.get)
+  on('state.set', held.set)
+  on('store.set', (_, e) => (saved.push(e.value), { value: { isSet: true, version: 1 } }))
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Button', key: 'ship' })).toBeTruthy()
+  await ui.press({ key: 'fold:skills' })
+  await ui.unmount()
+  const folded = await $.ui.mount(PANE)
+  expect(await folded.find({ type: 'Button', key: 'ship' })).toBeUndefined()
+  expect(await folded.find({ text: /^Skills$/ })).toBeTruthy()
+  expect(await folded.find({ type: 'Button', label: 'Expand skills' })).toBeTruthy()
+  expect(saved.at(-1)).toEqual(['skills'])
+
+  await folded.press({ key: 'fold:skills' })
+  await folded.unmount()
+  const unfolded = await $.ui.mount(PANE)
+  expect(await unfolded.find({ type: 'Button', key: 'ship' })).toBeTruthy()
+  expect(saved.at(-1)).toEqual([])
+})
+
+test('a collapsed PR card keeps its state and number in the header', async ($, on) => {
+  on('env.get', noEnv)
+  on('state.get', seed({ repo: worktree, collapsed: ['pr'] }))
+  const ui = await $.ui.mount(PANE)
+  expect(await ui.find({ text: /No PR for this branch/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Button', key: 'vertical' })).toBeUndefined()
+})
+
+test('toggling a panel adds or removes only that panel', () => {
+  expect(toggled(['pr'], 'skills')).toEqual(['pr', 'skills'])
+  expect(toggled(['pr', 'skills'], 'pr')).toEqual(['skills'])
 })
 
 test('the whole pane scrolls as one', async ($, on) => {

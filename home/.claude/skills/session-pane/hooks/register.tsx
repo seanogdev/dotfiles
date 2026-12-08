@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Hook, Register, VcsChange, VcsDiffFile } from 'claude-code'
 
-import type { Change, ChangeStatus, Checks, Pr, Repo, Review, ReviewLists, ReviewScope, Session, SkillRun } from '../types'
+import type { Change, ChangeStatus, Checks, PanelId, Pr, Repo, Review, ReviewLists, ReviewScope, Session, SkillRun } from '../types'
 
 type Api = Parameters<Hook<'session.start'>>[0]
 
@@ -14,6 +14,7 @@ const pr = atom({ plugin: 'session-pane', key: 'pr' } as const, null, { shape: '
 const ending = atom({ plugin: 'session-pane', key: 'ending' } as const, false)
 const reviews = atom({ plugin: 'session-pane', key: 'reviews' } as const, { me: null, teams: null } as ReviewLists, { shape: 'review-lists' })
 const reviewScope = atom({ plugin: 'session-pane', key: 'reviewScope' } as const, 'me' as ReviewScope)
+const collapsed = atom({ plugin: 'session-pane', key: 'collapsed' } as const, [] as PanelId[])
 
 const PANE = 'session'
 const REFRESH_MS = 60_000
@@ -75,6 +76,8 @@ const MAX_REVIEWS = 30
 const SUMMARY_CONCURRENCY = 4
 const MAX_DIFF = 20_000
 const SUMMARIES_KEY = 'review-bullets-3'
+const COLLAPSED_KEY = 'collapsed'
+const PANELS: readonly PanelId[] = ['sessions', 'pr', 'changes', 'skills', 'reviews']
 const OLD_SUMMARIES_KEYS = ['review-bullets', 'review-bullets-2']
 const SINCE_LABEL = 'Since your review'
 const ABOUT_LABEL = 'Summary'
@@ -578,6 +581,20 @@ async function switchSession($: Api, target: Session, self: Session | undefined,
   await run(rex, 'send-key', '-b', block, 'enter')
 }
 
+export const toggled = (panels: readonly PanelId[], panel: PanelId) =>
+  panels.includes(panel) ? panels.filter(other => other !== panel) : [...panels, panel]
+
+async function togglePanel($: Api, panel: PanelId) {
+  const next = toggled(await read($, collapsed), panel)
+  await update($, collapsed, () => next)
+  await $.store.set(COLLAPSED_KEY, next)
+}
+
+async function restoreCollapsed($: Api) {
+  const saved = await $.store.get(COLLAPSED_KEY)
+  if (Array.isArray(saved)) await update($, collapsed, () => PANELS.filter(panel => saved.includes(panel)))
+}
+
 async function openSplit($: Api, argv: string[] | undefined, program: string | undefined) {
   if (argv) return openTerminal($, argv)
   await $.ui.toast(`Splits need Rex or Ghostty, not ${program || 'an unknown terminal'}.`)
@@ -672,6 +689,7 @@ export const register: Register = on => {
     const result = await next(e)
     await $.command.register({ name: 'session-pane', description: 'Show or hide the session pane' })
     for (const key of OLD_SUMMARIES_KEYS) void $.store.delete(key)
+    await restoreCollapsed($)
     void openPane($)
     $.clock.every(REFRESH_MS, () => void refreshShown($))
     $.clock.every(REFRESH_MS, () => void refreshReviewsShown($))
@@ -706,7 +724,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Link, Text } = $.ui.resolve(e)
-    const [current, listening, edited, runs, open, colour, name, program, rexBin, rexBlock, background, configDir, lists, scope] = await Promise.all([
+    const [current, listening, edited, runs, open, colour, name, program, rexBin, rexBlock, background, configDir, lists, scope, folded] = await Promise.all([
       read($, repo),
       read($, ports),
       read($, changes),
@@ -721,7 +739,14 @@ export const register: Register = on => {
       $.env.get('CLAUDE_CONFIG_DIR'),
       read($, reviews),
       read($, reviewScope),
+      read($, collapsed),
     ])
+    const isOpen = (panel: PanelId) => !folded.includes(panel)
+    const fold = (panel: PanelId, name: string) => (
+      <Button key={`fold:${panel}`} plain label={`${isOpen(panel) ? 'Collapse' : 'Expand'} ${name}`} onPress={() => void togglePanel($, panel)}>
+        <Text dimColor>{isOpen(panel) ? '▾' : '▸'}</Text>
+      </Button>
+    )
     const badge = parseColour(colour)
     const session = badge && name?.trim() && (
       <Box width="100%" justifyContent="center" backgroundColor={badge}>
@@ -735,8 +760,11 @@ export const register: Register = on => {
     const self = background.find(session => session.isCurrent)
     const others = background.length > 0 && (
       <Box flexDirection="column" borderStyle="round" borderColor="blue" paddingX={1}>
-        <Text bold color="blue">{`󰚩 Sessions ${background.length}`}</Text>
-        {background.slice(0, MAX_SESSIONS).map(other => {
+        <Box gap={1}>
+          {fold('sessions', 'sessions')}
+          <Text bold color="blue">{`󰚩 Sessions ${background.length}`}</Text>
+        </Box>
+        {isOpen('sessions') && background.slice(0, MAX_SESSIONS).map(other => {
           const state = sessionState(other.state)
           return (
             <Box key={other.id} gap={1}>
@@ -759,7 +787,7 @@ export const register: Register = on => {
             </Box>
           )
         })}
-        {background.length > MAX_SESSIONS && <Text dimColor>{`+${background.length - MAX_SESSIONS} more`}</Text>}
+        {isOpen('sessions') && background.length > MAX_SESSIONS && <Text dimColor>{`+${background.length - MAX_SESSIONS} more`}</Text>}
       </Box>
     )
 
@@ -781,38 +809,43 @@ export const register: Register = on => {
       <Box flexDirection="column" borderStyle="round" borderColor="cyan" paddingX={1}>
         <Box justifyContent="space-between" gap={1}>
           <Box gap={2}>
-            <Text bold color="cyan">󰈈 Awaiting review</Text>
+            <Box gap={1}>
+              {fold('reviews', 'awaiting review')}
+              <Text bold color="cyan">󰈈 Awaiting review</Text>
+            </Box>
             {tab('me', 'Me')}
             {tab('teams', 'Me + teams')}
           </Box>
           <Button key="refresh-reviews" plain label="↻ Refresh" onPress={() => void refreshReviews($)} />
         </Box>
-        <Box flexDirection="column">
-          {!shown && <Text dimColor>Loading…</Text>}
-          {shown?.length === 0 && <Text dimColor>Nothing waiting on you here.</Text>}
-          {shown?.map(review => (
-            <Box key={review.url} flexDirection="column">
-              <Text bold dimColor={review.isDraft} wrap="truncate-end">{review.title}</Text>
-              <Box gap={1}>
-                <Link href={review.url} label={`${review.repo.split('/').at(-1)}#${review.number}`} />
-                <Text color="blue" wrap="truncate-end">{`@${review.author}`}</Text>
-                <Text dimColor>{age(review.updatedAt, now)}</Text>
+        {isOpen('reviews') && (
+          <Box flexDirection="column">
+            {!shown && <Text dimColor>Loading…</Text>}
+            {shown?.length === 0 && <Text dimColor>Nothing waiting on you here.</Text>}
+            {shown?.map(review => (
+              <Box key={review.url} flexDirection="column">
+                <Text bold dimColor={review.isDraft} wrap="truncate-end">{review.title}</Text>
+                <Box gap={1}>
+                  <Link href={review.url} label={`${review.repo.split('/').at(-1)}#${review.number}`} />
+                  <Text color="blue" wrap="truncate-end">{`@${review.author}`}</Text>
+                  <Text dimColor>{age(review.updatedAt, now)}</Text>
+                </Box>
+                <Box paddingLeft={2} flexDirection="column">
+                  {review.summary === null ? (
+                    <Text dimColor>Summarising…</Text>
+                  ) : (
+                    summaryLines(review.summary).map(line => (
+                      <Text key={line.label ?? line.text} wrap="wrap">
+                        {line.label && <Text bold color={line.label === SINCE_LABEL ? 'yellow' : 'cyan'}>{`${line.label}: `}</Text>}
+                        <Text dimColor>{line.text}</Text>
+                      </Text>
+                    ))
+                  )}
+                </Box>
               </Box>
-              <Box paddingLeft={2} flexDirection="column">
-                {review.summary === null ? (
-                  <Text dimColor>Summarising…</Text>
-                ) : (
-                  summaryLines(review.summary).map(line => (
-                    <Text key={line.label ?? line.text} wrap="wrap">
-                      {line.label && <Text bold color={line.label === SINCE_LABEL ? 'yellow' : 'cyan'}>{`${line.label}: `}</Text>}
-                      <Text dimColor>{line.text}</Text>
-                    </Text>
-                  ))
-                )}
-              </Box>
-            </Box>
-          ))}
-        </Box>
+            ))}
+          </Box>
+        )}
       </Box>
     )
 
@@ -839,75 +872,80 @@ export const register: Register = on => {
         {others}
         <Box flexWrap="wrap" columnGap={CARD_GAP} rowGap={1}>
           <Box width={width} flexDirection="column" borderStyle="round" borderColor={open ? stateColour(open.state) : 'cyan'} paddingX={1}>
-            {open ? (
+            <Box justifyContent="space-between" gap={1}>
+              <Box gap={1}>
+                {fold('pr', 'pull request')}
+                {open && <Text bold color="black" backgroundColor={stateColour(open.state)}>{` ${label(open.state)} `}</Text>}
+                {open && <Text bold>{`#${open.number}`}</Text>}
+                {!open && <Text dimColor>No PR for this branch.</Text>}
+              </Box>
+              {review && <Text color={review.colour}>{review.text}</Text>}
+            </Box>
+            {isOpen('pr') && (
               <Box flexDirection="column">
-                <Box justifyContent="space-between" gap={1}>
-                  <Box gap={1}>
-                    <Text bold color="black" backgroundColor={stateColour(open.state)}>{` ${label(open.state)} `}</Text>
-                    <Text bold>{`#${open.number}`}</Text>
-                  </Box>
-                  {review && <Text color={review.colour}>{review.text}</Text>}
-                </Box>
-                <Text bold>{open.title}</Text>
-                {bar.length > 0 && (
-                  <Box gap={1}>
-                    <Box flexShrink={0}>
-                      {bar.map(part => (
-                        <Text key={part.colour} color={part.colour}>
-                          {'━'.repeat(part.cells)}
-                        </Text>
-                      ))}
+                {open && (
+                  <Box flexDirection="column">
+                    <Text bold>{open.title}</Text>
+                    {bar.length > 0 && (
+                      <Box gap={1}>
+                        <Box flexShrink={0}>
+                          {bar.map(part => (
+                            <Text key={part.colour} color={part.colour}>
+                              {'━'.repeat(part.cells)}
+                            </Text>
+                          ))}
+                        </Box>
+                        <Text color="green">{`✓${open.checks.passed}`}</Text>
+                        {open.checks.failed > 0 && <Text color="red">{`✗${open.checks.failed}`}</Text>}
+                        {open.checks.pending > 0 && <Text color="yellow">{`●${open.checks.pending}`}</Text>}
+                      </Box>
+                    )}
+                    {open.failing.slice(0, MAX_FAILING).map(name => (
+                      <Text key={name} color="red" dimColor wrap="truncate-end">{`  ✗ ${name}`}</Text>
+                    ))}
+                    <Box gap={1}>
+                      <Text color="green">{`+${open.additions}`}</Text>
+                      <Text color="red">{`−${open.deletions}`}</Text>
+                      <Text dimColor>{`· ${open.files} files`}</Text>
+                      {open.comments > 0 && <Text dimColor>{`· 󰍪 ${open.comments}`}</Text>}
                     </Box>
-                    <Text color="green">{`✓${open.checks.passed}`}</Text>
-                    {open.checks.failed > 0 && <Text color="red">{`✗${open.checks.failed}`}</Text>}
-                    {open.checks.pending > 0 && <Text color="yellow">{`●${open.checks.pending}`}</Text>}
+                    {merge && <Text color={merge.colour}>{`⇄ ${merge.text}`}</Text>}
                   </Box>
                 )}
-                {open.failing.slice(0, MAX_FAILING).map(name => (
-                  <Text key={name} color="red" dimColor wrap="truncate-end">{`  ✗ ${name}`}</Text>
-                ))}
-                <Box gap={1}>
-                  <Text color="green">{`+${open.additions}`}</Text>
-                  <Text color="red">{`−${open.deletions}`}</Text>
-                  <Text dimColor>{`· ${open.files} files`}</Text>
-                  {open.comments > 0 && <Text dimColor>{`· 󰍪 ${open.comments}`}</Text>}
+                <Text dimColor>{'─'.repeat(inner)}</Text>
+                {(current.isWorktree || listening.length > 0) && (
+                  <Box columnGap={1} flexWrap="wrap">
+                    {current.isWorktree && <Text color="magenta">{`󰙅 ${current.root.split('/').at(-1)}`}</Text>}
+                    {current.isWorktree && listening.length > 0 && <Text dimColor>·</Text>}
+                    {listening.length > 0 && <Text color="green">󰖟</Text>}
+                    {listening.map(port => (
+                      <Link key={String(port)} href={`http://localhost:${port}`} label={`localhost:${port}`} />
+                    ))}
+                  </Box>
+                )}
+                <Box columnGap={2} flexWrap="wrap">
+                  {open && <Link href={open.url} label="󰊤 PR ↗" />}
+                  <Link href={vscodeUrl(current.root)} label="󰨞 Code" />
+                  {current.github && <Link href={current.github} label="󰊤 Repo" />}
                 </Box>
-                {merge && <Text color={merge.colour}>{`⇄ ${merge.text}`}</Text>}
-              </Box>
-            ) : (
-              <Text dimColor>No PR for this branch.</Text>
-            )}
-            <Text dimColor>{'─'.repeat(inner)}</Text>
-            {(current.isWorktree || listening.length > 0) && (
-              <Box columnGap={1} flexWrap="wrap">
-                {current.isWorktree && <Text color="magenta">{`󰙅 ${current.root.split('/').at(-1)}`}</Text>}
-                {current.isWorktree && listening.length > 0 && <Text dimColor>·</Text>}
-                {listening.length > 0 && <Text color="green">󰖟</Text>}
-                {listening.map(port => (
-                  <Link key={String(port)} href={`http://localhost:${port}`} label={`localhost:${port}`} />
-                ))}
+                <Box columnGap={2} flexWrap="wrap">
+                  <Button key="vertical" plain label="󰯌 Split V" onPress={() => void openSplit($, shell?.vertical, program)} />
+                  <Button key="horizontal" plain label="󰯋 Split H" onPress={() => void openSplit($, shell?.horizontal, program)} />
+                </Box>
               </Box>
             )}
-            <Box columnGap={2} flexWrap="wrap">
-              {open && <Link href={open.url} label="󰊤 PR ↗" />}
-              <Link href={vscodeUrl(current.root)} label="󰨞 Code" />
-              {current.github && <Link href={current.github} label="󰊤 Repo" />}
-            </Box>
-            <Box columnGap={2} flexWrap="wrap">
-              <Button key="vertical" plain label="󰯌 Split V" onPress={() => void openSplit($, shell?.vertical, program)} />
-              <Button key="horizontal" plain label="󰯋 Split H" onPress={() => void openSplit($, shell?.horizontal, program)} />
-            </Box>
           </Box>
           {edited.length > 0 && (
             <Box width={width} flexDirection="column" borderStyle="round" borderColor="yellow" paddingX={1}>
               <Box gap={2}>
+                {fold('changes', 'uncommitted changes')}
                 <Text bold color="yellow">{`󰊢 ${edited.length} uncommitted`}</Text>
                 <Link href={vscodeUrl(current.root)}>
                   <Text color="green">{`+${edited.reduce((sum, change) => sum + change.added, 0)}`}</Text>{' '}
                   <Text color="red">{`−${edited.reduce((sum, change) => sum + change.removed, 0)}`}</Text>
                 </Link>
               </Box>
-              {edited.slice(0, MAX_CHANGES).map(change => (
+              {isOpen('changes') && edited.slice(0, MAX_CHANGES).map(change => (
                 <Box key={change.path} gap={1}>
                   <Text bold color={statusColour(change.status)}>{change.status}</Text>
                   <Box flexGrow={1} flexShrink={1}>
@@ -919,29 +957,34 @@ export const register: Register = on => {
                   {change.removed > 0 && <Text color="red">{`−${change.removed}`}</Text>}
                 </Box>
               ))}
-              {edited.length > MAX_CHANGES && <Text dimColor>{`+${edited.length - MAX_CHANGES} more`}</Text>}
+              {isOpen('changes') && edited.length > MAX_CHANGES && <Text dimColor>{`+${edited.length - MAX_CHANGES} more`}</Text>}
             </Box>
           )}
           <Box width={width} flexDirection="column" borderStyle="round" borderColor="magenta" paddingX={1}>
-            <Text bold color="magenta">Skills</Text>
-            <Box columnGap={2} flexWrap="wrap">
-              {actions(current, open)
-                .filter(action => action.command !== 'git-cleanup' || self)
-                .map(action => ({ ...action, ...(action.command === 'git-cleanup' ? endLabels(current) : {}) }))
-                .map(action =>
-                runs[action.command] ? (
-                  <Text key={action.command} dimColor>
-                    {action.busy}
-                  </Text>
-                ) : (
-                  <Button
-                    key={action.command}
-                    label={action.label}
-                    onPress={() => void (action.command === 'git-cleanup' && self ? endCurrentSession($, self, current) : runSkill($, action.command))}
-                  />
-                ),
-              )}
+            <Box gap={1}>
+              {fold('skills', 'skills')}
+              <Text bold color="magenta">Skills</Text>
             </Box>
+            {isOpen('skills') && (
+              <Box columnGap={2} flexWrap="wrap">
+                {actions(current, open)
+                  .filter(action => action.command !== 'git-cleanup' || self)
+                  .map(action => ({ ...action, ...(action.command === 'git-cleanup' ? endLabels(current) : {}) }))
+                  .map(action =>
+                  runs[action.command] ? (
+                    <Text key={action.command} dimColor>
+                      {action.busy}
+                    </Text>
+                  ) : (
+                    <Button
+                      key={action.command}
+                      label={action.label}
+                      onPress={() => void (action.command === 'git-cleanup' && self ? endCurrentSession($, self, current) : runSkill($, action.command))}
+                    />
+                  ),
+                )}
+              </Box>
+            )}
           </Box>
         </Box>
         {awaitingReview}
