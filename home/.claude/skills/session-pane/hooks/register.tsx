@@ -70,9 +70,11 @@ const SESSION_STATES: Record<string, { glyph: string; colour: string }> = {
   done: { glyph: '✓', colour: 'green' },
   idle: { glyph: '✓', colour: 'green' },
 }
-const REVIEW_FIELDS = 'number,title,url,repository,author,updatedAt,isDraft'
-const REVIEW_FILTERS: Record<ReviewScope, string> = { me: 'user-review-requested:@me', teams: '--review-requested=@me' }
+const REVIEW_FILTERS: Record<ReviewScope, string> = { me: 'user-review-requested:@me', teams: 'review-requested:@me' }
+const MUTED = new Set(['UNSUBSCRIBED', 'IGNORED'])
 const MAX_REVIEWS = 30
+const REVIEW_QUERY =
+  `query($q: String!) { search(query: $q, type: ISSUE, first: ${MAX_REVIEWS}) { nodes { ... on PullRequest { number title url updatedAt isDraft viewerSubscription repository { nameWithOwner } author { login } } } } }`
 const SUMMARY_CONCURRENCY = 4
 const MAX_DIFF = 20_000
 const SUMMARIES_KEY = 'review-bullets-3'
@@ -256,11 +258,15 @@ type RawReview = {
   author?: { login?: string }
   updatedAt: string
   isDraft?: boolean
+  viewerSubscription?: string
 }
+
+export const reviewSearch = (scope: ReviewScope) => `is:pr is:open archived:false ${REVIEW_FILTERS[scope]} sort:updated-desc`
 
 export const parseReviews = (output: string, summaries: Record<string, string> = {}): Review[] => {
   try {
-    return (JSON.parse(output) as RawReview[]).slice(0, MAX_REVIEWS).map(raw => {
+    const nodes = (JSON.parse(output) as { data?: { search?: { nodes?: RawReview[] } } }).data?.search?.nodes ?? []
+    return nodes.filter(raw => raw.url && !MUTED.has(raw.viewerSubscription ?? '')).slice(0, MAX_REVIEWS).map(raw => {
       const review = {
         number: raw.number,
         title: raw.title,
@@ -476,7 +482,7 @@ async function refreshReviews($: Api, scope?: ReviewScope) {
   loadingScopes.add(loading)
   try {
     const { exitCode, stdout } = await $.process.run(
-      ['gh', 'search', 'prs', REVIEW_FILTERS[loading], '--state=open', '--archived=false', '--sort=updated', '--json', REVIEW_FIELDS, '--limit', String(MAX_REVIEWS)],
+      ['gh', 'api', 'graphql', '-f', `q=${reviewSearch(loading)}`, '-f', `query=${REVIEW_QUERY}`],
       { timeoutMs: 20000 },
     )
     if (exitCode !== 0) return

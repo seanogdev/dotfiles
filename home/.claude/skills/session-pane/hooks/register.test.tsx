@@ -671,8 +671,10 @@ const awaiting = {
 }
 const lists = (me: unknown[] | null, teams: unknown[] | null = null) => ({ shape: 'review-lists', value: { me, teams } })
 const listed = (held: { held: Map<string, { value: unknown }> }) => (held.held.get('reviews')?.value as { value: Record<string, { summary: string | null; number: number }[] | null> }).value
-const searchOutput = JSON.stringify([
-  { number: 42, title: awaiting.title, url: awaiting.url, repository: { nameWithOwner: 'o/api' }, author: { login: 'sam' }, updatedAt: awaiting.updatedAt, isDraft: false },
+const searched = (nodes: unknown[]) => JSON.stringify({ data: { search: { nodes } } })
+const isSearch = (argv: readonly string[]) => argv.some(arg => arg.startsWith('q='))
+const searchOutput = searched([
+  { number: 42, title: awaiting.title, url: awaiting.url, repository: { nameWithOwner: 'o/api' }, author: { login: 'sam' }, updatedAt: awaiting.updatedAt, isDraft: false, viewerSubscription: 'SUBSCRIBED' },
 ])
 
 test('PRs awaiting review list with their summaries', async ($, on) => {
@@ -781,7 +783,7 @@ const summarising = (on: Parameters<Parameters<typeof test>[1]>[1], detailsOutpu
   const asked: { model?: string; prompt: string; effort?: string }[] = []
   on('process.run', (_, e) => {
     runs.push(e.argv)
-    const stdout = e.argv[1] === 'search' ? searchOutput : e.argv[2] === 'graphql' ? detailsOutput : '+retry()'
+    const stdout = isSearch(e.argv) ? searchOutput : e.argv[2] === 'graphql' ? detailsOutput : '+retry()'
     return { value: { exitCode: 0, stdout, stderr: '' } }
   })
   on('model.complete', (_, e) => {
@@ -803,9 +805,8 @@ test('Refresh searches for review requests and summarises new PRs with Haiku in 
   await ui.press({ key: 'refresh-reviews' })
   for (let i = 0; i < 10; i++) await tick()
 
-  expect(runs[0]).toContain('user-review-requested:@me')
-  expect(runs[0]).toContain('--archived=false')
-  expect(runs.filter(argv => argv[2] === 'graphql')).toHaveLength(1)
+  expect(runs[0]).toContain('q=is:pr is:open archived:false user-review-requested:@me sort:updated-desc')
+  expect(runs.filter(argv => argv[2] === 'graphql' && !isSearch(argv))).toHaveLength(1)
   expect(runs.find(argv => argv.some(arg => arg.includes('/compare/')))).toContain('repos/o/api/compare/base...head')
   expect(asked[0]?.model).toBe('haiku')
   expect(asked[0]?.effort).toBe('low')
@@ -861,7 +862,7 @@ test('when the reviewed commit is gone, the commits after the review stand in fo
   const asked: string[] = []
   on('process.run', (_, e) => {
     const isCompare = e.argv.some(arg => arg.includes('/compare/'))
-    const stdout = e.argv[1] === 'search' ? searchOutput : e.argv[2] === 'graphql' ? reviewed : ''
+    const stdout = isSearch(e.argv) ? searchOutput : e.argv[2] === 'graphql' ? reviewed : ''
     return { value: { exitCode: isCompare ? 1 : 0, stdout, stderr: '' } }
   })
   on('model.complete', (_, e) => {
@@ -898,7 +899,7 @@ test('a summary another session stored is reused without asking Haiku', async ($
   on('state.set', held.set)
   const shared = sharedStore(on)
   on('process.run', (_, e) => {
-    if (e.argv[1] === 'search') shared.set('review-bullets-3', { value: { [summaryKey(awaiting)]: '• From another session' }, version: 1 })
+    if (isSearch(e.argv)) shared.set('review-bullets-3', { value: { [summaryKey(awaiting)]: '• From another session' }, version: 1 })
     return { value: { exitCode: 0, stdout: searchOutput, stderr: '' } }
   })
   on('model.complete', () => {
@@ -914,8 +915,8 @@ test('a summary another session stored is reused without asking Haiku', async ($
   expect(listed(held).me?.[0]?.summary).toBe('• From another session')
 })
 
-const teamSearch = JSON.stringify([
-  { number: 7, title: 'Rename the billing flag', url: 'https://github.com/o/api/pull/7', repository: { nameWithOwner: 'o/api' }, author: { login: 'kim' }, updatedAt: awaiting.updatedAt, isDraft: false },
+const teamSearch = searched([
+  { number: 7, title: 'Rename the billing flag', url: 'https://github.com/o/api/pull/7', repository: { nameWithOwner: 'o/api' }, author: { login: 'kim' }, updatedAt: awaiting.updatedAt, isDraft: false, viewerSubscription: 'SUBSCRIBED' },
 ])
 
 test('a tab loads on its first visit and is not fetched again when switching back', async ($, on) => {
@@ -926,7 +927,7 @@ test('a tab loads on its first visit and is not fetched again when switching bac
   on('state.set', held.set)
   sharedStore(on, { 'review-bullets-3': { [`https://github.com/o/api/pull/7@${awaiting.updatedAt}`]: '• Renames a flag' } })
   on('process.run', (_, e) => {
-    if (e.argv[1] === 'search') searches.push(e.argv)
+    if (isSearch(e.argv)) searches.push(e.argv)
     return { value: { exitCode: 0, stdout: teamSearch, stderr: '' } }
   })
   const ui = await $.ui.mount(PANE)
@@ -937,7 +938,7 @@ test('a tab loads on its first visit and is not fetched again when switching bac
   await ui.press({ key: 'review-tab-teams' })
   for (let i = 0; i < 10; i++) await tick()
   expect(searches).toHaveLength(1)
-  expect(searches[0]).toContain('--review-requested=@me')
+  expect(searches[0]).toContain('q=is:pr is:open archived:false review-requested:@me sort:updated-desc')
   await ui.unmount()
   const redrawn = await $.ui.mount(PANE)
   expect(await redrawn.find({ text: /Rename the billing flag/ })).toBeTruthy()
@@ -958,14 +959,14 @@ test('Refresh reloads only the tab on screen', async ($, on) => {
   on('state.set', held.set)
   sharedStore(on)
   on('process.run', (_, e) => {
-    if (e.argv[1] === 'search') searches.push(e.argv)
+    if (isSearch(e.argv)) searches.push(e.argv)
     return { value: { exitCode: 1, stdout: '', stderr: '' } }
   })
   const ui = await $.ui.mount(PANE)
 
   await ui.press({ key: 'refresh-reviews' })
   expect(searches).toHaveLength(1)
-  expect(searches[0]).toContain('--review-requested=@me')
+  expect(searches[0]).toContain('q=is:pr is:open archived:false review-requested:@me sort:updated-desc')
 })
 
 test('an empty tab says so', async ($, on) => {
@@ -973,6 +974,15 @@ test('an empty tab says so', async ($, on) => {
   on('state.get', seed({ reviews: lists([], null) }))
   const ui = await $.ui.mount(PANE)
   expect(await ui.find({ text: /Nothing waiting on you here/ })).toBeTruthy()
+})
+
+test('a PR whose notifications I turned off is not listed', () => {
+  const muted = searched([
+    { number: 1, title: 'Muted', url: 'https://github.com/o/api/pull/1', updatedAt: awaiting.updatedAt, viewerSubscription: 'UNSUBSCRIBED' },
+    { number: 2, title: 'Ignored', url: 'https://github.com/o/api/pull/2', updatedAt: awaiting.updatedAt, viewerSubscription: 'IGNORED' },
+    { number: 3, title: 'Wanted', url: 'https://github.com/o/api/pull/3', updatedAt: awaiting.updatedAt, viewerSubscription: 'SUBSCRIBED' },
+  ])
+  expect(parseReviews(muted).map(review => review.number)).toEqual([3])
 })
 
 test('a stored summary is reused while the PR is unchanged', () => {
