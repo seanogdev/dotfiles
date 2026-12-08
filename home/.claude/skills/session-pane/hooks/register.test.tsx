@@ -655,6 +655,21 @@ test('a PR not yet summarised says so', async ($, on) => {
   expect(await ui.find({ text: /Summarising…/ })).toBeTruthy()
 })
 
+const sharedStore = (on: Parameters<Parameters<typeof test>[1]>[1], initial: Record<string, unknown> = {}) => {
+  const held = new Map(Object.entries(initial).map(([key, value]) => [key, { value, version: 1 }]))
+  on('store.get', (_, e) => {
+    const entry = held.get(e.key) ?? { value: undefined, version: 0 }
+    return e.isVersioned ? entry : { value: entry.value }
+  })
+  on('store.set', (_, e) => {
+    const version = held.get(e.key)?.version ?? 0
+    if (e.ifVersion !== undefined && e.ifVersion !== version) return { value: { isSet: false, version } }
+    held.set(e.key, { value: e.value, version: version + 1 })
+    return { value: e.ifVersion === undefined ? undefined : { isSet: true, version: version + 1 } }
+  })
+  return held
+}
+
 test('Refresh searches for review requests and summarises new PRs with Haiku', async ($, on) => {
   const held = store({ repo: worktree, reviews: [awaiting] })
   const runs: string[][] = []
@@ -662,8 +677,7 @@ test('Refresh searches for review requests and summarises new PRs with Haiku', a
   on('env.get', noEnv)
   on('state.get', held.get)
   on('state.set', held.set)
-  on('store.get', () => ({ value: undefined }))
-  on('store.set', () => ({ value: undefined }))
+  sharedStore(on)
   on('process.run', (_, e) => {
     runs.push(e.argv)
     const stdout = e.argv[1] === 'search' ? searchOutput : e.argv[2] === 'view' ? JSON.stringify({ body: 'Uploads drop on bad wifi.' }) : '+retry()'
@@ -683,6 +697,30 @@ test('Refresh searches for review requests and summarises new PRs with Haiku', a
   expect(asked[0]?.effort).toBe('low')
   expect(asked[0]?.prompt).toContain('Uploads drop on bad wifi.')
   expect((held.held.get('reviews')?.value as { summary: string }[])[0]?.summary).toBe('Adds retries. Fixes drops.')
+})
+
+test('a summary another session stored is reused without asking Haiku', async ($, on) => {
+  const held = store({ repo: worktree, reviews: [{ ...awaiting, summary: null }] })
+  let asked = 0
+  on('env.get', noEnv)
+  on('state.get', held.get)
+  on('state.set', held.set)
+  const shared = sharedStore(on)
+  on('process.run', (_, e) => {
+    if (e.argv[1] === 'search') shared.set('review-bullets', { value: { [summaryKey(awaiting)]: '• From another session' }, version: 1 })
+    return { value: { exitCode: 0, stdout: searchOutput, stderr: '' } }
+  })
+  on('model.complete', () => {
+    asked++
+    return { value: { isAnswered: false } }
+  })
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'refresh-reviews' })
+  for (let i = 0; i < 10; i++) await tick()
+
+  expect(asked).toBe(0)
+  expect((held.held.get('reviews')?.value as { summary: string }[])[0]?.summary).toBe('• From another session')
 })
 
 test('a stored summary is reused while the PR is unchanged', () => {

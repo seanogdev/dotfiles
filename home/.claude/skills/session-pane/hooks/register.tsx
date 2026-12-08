@@ -387,6 +387,17 @@ async function summarise($: Api, review: Review) {
 
 let isSummarising = false
 
+const readSummaries = async ($: Api) => ((await $.store.get(SUMMARIES_KEY)) ?? {}) as Record<string, string>
+
+async function saveSummary($: Api, key: string, summary: string, current: Set<string>) {
+  for (;;) {
+    const held = await $.store.get(SUMMARIES_KEY, { isVersioned: true })
+    const kept = Object.entries((held.value ?? {}) as Record<string, string>).filter(([other]) => current.has(other))
+    const { isSet } = await $.store.set(SUMMARIES_KEY, { ...Object.fromEntries(kept), [key]: summary }, { ifVersion: held.version })
+    if (isSet) return
+  }
+}
+
 async function refreshReviews($: Api) {
   if (isSummarising) return
   isSummarising = true
@@ -396,21 +407,19 @@ async function refreshReviews($: Api) {
       { timeoutMs: 20000 },
     )
     if (exitCode !== 0) return
-    const stored = ((await $.store.get(SUMMARIES_KEY)) ?? {}) as Record<string, string>
-    const found = parseReviews(stdout, stored)
+    const found = parseReviews(stdout, await readSummaries($))
     await update($, reviews, () => found)
-    const summaries = Object.fromEntries(found.filter(review => review.summary).map(review => [summaryKey(review), review.summary!]))
+    const current = new Set(found.map(summaryKey))
     await inBatches(
       found.filter(review => !review.summary),
       SUMMARY_CONCURRENCY,
       async review => {
-        const summary = await summarise($, review)
+        const summary = (await readSummaries($))[summaryKey(review)] ?? (await summarise($, review))
         if (!summary) return
-        summaries[summaryKey(review)] = summary
+        await saveSummary($, summaryKey(review), summary, current)
         await update($, reviews, list => list.map(other => (other.url === review.url ? { ...other, summary } : other)))
       },
     )
-    await $.store.set(SUMMARIES_KEY, summaries)
   } finally {
     isSummarising = false
   }
