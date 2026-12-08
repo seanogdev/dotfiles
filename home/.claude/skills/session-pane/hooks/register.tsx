@@ -74,9 +74,12 @@ const REVIEW_FILTERS: Record<ReviewScope, string> = { me: 'user-review-requested
 const MAX_REVIEWS = 30
 const SUMMARY_CONCURRENCY = 4
 const MAX_DIFF = 20_000
-const SUMMARIES_KEY = 'review-bullets'
+const SUMMARIES_KEY = 'review-bullets-3'
+const OLD_SUMMARIES_KEYS = ['review-bullets', 'review-bullets-2']
+const SINCE_LABEL = 'Since your review'
+const ABOUT_LABEL = 'Summary'
 const SUMMARY_SYSTEM =
-  'You summarise GitHub pull requests for a reviewer. Answer with two or three lines, each starting with "• " and at most 12 words: what changes and why. No preamble, no other markdown.'
+  'You summarise a GitHub pull request for a reviewer. Write plain lines of at most 10 words each, with no bullet, label or other markdown. If the input has a "Since your last review" section, write two lines: first what changed since that review ("No code changes" when the section is empty), then what the PR is about. Otherwise write one line: what the PR is about. No preamble.'
 const CARD_MIN = 36
 const CARD_GAP = 2
 
@@ -293,8 +296,62 @@ export const age = (updatedAt: string, now: number) => {
   return `${Math.floor(minutes / (60 * 24))}d`
 }
 
-export const summaryPrompt = (title: string, body: string, diff: string) =>
-  [`Title: ${title}`, `Description:\n${body.trim() || '(none)'}`, `Diff${diff.length > MAX_DIFF ? ' (truncated)' : ''}:\n${diff.slice(0, MAX_DIFF)}`].join('\n\n')
+type Commit = { committedDate?: string; messageHeadline?: string }
+type Details = {
+  body?: string | null
+  headRefOid?: string
+  baseRefOid?: string
+  viewerLatestReview?: { state?: string; submittedAt?: string; commit?: { oid?: string } } | null
+  commits?: { nodes?: { commit?: Commit }[] }
+}
+
+const DETAILS_FIELDS =
+  'body headRefOid baseRefOid viewerLatestReview { state submittedAt commit { oid } } commits(last: 30) { nodes { commit { committedDate messageHeadline } } }'
+
+export const detailsQuery = (urls: string[]) =>
+  `query { ${urls.map((url, i) => `p${i}: resource(url: ${JSON.stringify(url)}) { ... on PullRequest { ${DETAILS_FIELDS} } }`).join(' ')} }`
+
+export const parseDetails = (output: string, count: number): (Details | null)[] => {
+  const data = (() => {
+    try {
+      return (JSON.parse(output) as { data?: Record<string, Details | null> }).data ?? {}
+    } catch {
+      return {}
+    }
+  })()
+  return Array.from({ length: count }, (_, i) => data[`p${i}`] ?? null)
+}
+
+export const submittedReview = (details: Details) =>
+  details.viewerLatestReview?.state === 'PENDING' ? null : (details.viewerLatestReview ?? null)
+
+const truncated = (text: string) => (text.length > MAX_DIFF ? ' (truncated)' : '')
+
+export const summaryPrompt = ({ title, body, commits, diff, since }: { title: string; body: string; commits: Commit[]; diff: string | null; since: string | null }) =>
+  [
+    `Title: ${title}`,
+    ...(since === null ? [] : [`Since your last review${truncated(since)}:\n${since.slice(0, MAX_DIFF) || '(no code changes)'}`]),
+    `Description:\n${body.trim() || '(none)'}`,
+    `Commits:\n${commits.map(commit => `- ${commit.messageHeadline ?? ''}`).join('\n') || '(none)'}`,
+    ...(diff === null ? [] : [`Diff${truncated(diff)}:\n${diff.slice(0, MAX_DIFF)}`]),
+  ].join('\n\n')
+
+export const bullets = (text: string, isReviewed: boolean) => {
+  const labels = isReviewed ? [SINCE_LABEL, ABOUT_LABEL] : [ABOUT_LABEL]
+  return text
+    .split('\n')
+    .map(line => line.replace(/^\s*(?:[•*-]\s*)?/, '').trim())
+    .filter(Boolean)
+    .slice(0, labels.length)
+    .map((line, i) => `• ${labels[i]}: ${line}`)
+    .join('\n')
+}
+
+export const summaryLines = (summary: string) =>
+  summary.split('\n').map(line => {
+    const label = [SINCE_LABEL, ABOUT_LABEL].find(name => line.startsWith(`• ${name}: `))
+    return label ? { label, text: line.slice(label.length + 4) } : { label: null, text: line }
+  })
 
 const label = (value: string) => value.charAt(0) + value.slice(1).toLowerCase().replaceAll('_', ' ')
 
@@ -365,26 +422,41 @@ async function readPr($: Api, current: Repo): Promise<Pr | null> {
   return exitCode === 0 ? parsePr(stdout) : null
 }
 
-async function summarise($: Api, review: Review) {
-  const gh = (...args: string[]) => $.process.run(['gh', 'pr', ...args, review.url], { timeoutMs: 30000 })
-  const [view, diff] = await Promise.all([gh('view', '--json', 'body'), gh('diff')])
-  if (view.exitCode !== 0) return null
-  const body = (() => {
-    try {
-      return (JSON.parse(view.stdout).body as string | null) ?? ''
-    } catch {
-      return ''
-    }
-  })()
+async function readDetails($: Api, pending: Review[]) {
+  if (pending.length === 0) return []
+  const { stdout } = await $.process.run(['gh', 'api', 'graphql', '-f', `query=${detailsQuery(pending.map(review => review.url))}`], { timeoutMs: 30000 })
+  return parseDetails(stdout, pending.length)
+}
+
+async function compare($: Api, repo: string, from: string, to: string) {
+  if (from === to) return ''
+  const { exitCode, stdout } = await $.process.run(['gh', 'api', '-H', 'Accept: application/vnd.github.diff', `repos/${repo}/compare/${from}...${to}`], {
+    timeoutMs: 30000,
+  })
+  return exitCode === 0 ? stdout : null
+}
+
+async function summarise($: Api, review: Review, details: Details) {
+  const mine = submittedReview(details)
+  const from = mine ? mine.commit?.oid : details.baseRefOid
+  const diff = from && details.headRefOid ? await compare($, review.repo, from, details.headRefOid) : null
+  const commits = details.commits?.nodes?.flatMap(node => (node.commit ? [node.commit] : [])) ?? []
+  const since = !mine
+    ? null
+    : (diff ??
+      commits
+        .filter(commit => (commit.committedDate ?? '') > (mine.submittedAt ?? ''))
+        .map(commit => `- ${commit.messageHeadline ?? ''}`)
+        .join('\n'))
   const reply = await $.model.complete({
     model: 'haiku',
     effort: 'low',
     system: SUMMARY_SYSTEM,
-    prompt: summaryPrompt(review.title, body, diff.exitCode === 0 ? diff.stdout : ''),
-    maxTokens: 300,
+    prompt: summaryPrompt({ title: review.title, body: details.body ?? '', commits, diff: mine ? null : (diff ?? ''), since }),
+    maxTokens: 200,
     timeoutMs: 60000,
   })
-  return reply.isAnswered ? reply.text.trim() : null
+  return reply.isAnswered ? bullets(reply.text, !!mine) || null : null
 }
 
 const loadingScopes = new Set<ReviewScope>()
@@ -414,11 +486,13 @@ async function refreshReviews($: Api, scope?: ReviewScope) {
     await update($, reviews, lists => ({ ...lists, [loading]: found }))
     const lists = await read($, reviews)
     const current = new Set([...(lists.me ?? []), ...(lists.teams ?? [])].map(summaryKey))
+    const pending = found.filter(review => !review.summary)
+    const details = await readDetails($, pending)
     await inBatches(
-      found.filter(review => !review.summary),
+      pending.map((review, i) => ({ review, details: details[i] })),
       SUMMARY_CONCURRENCY,
-      async review => {
-        const summary = (await readSummaries($))[summaryKey(review)] ?? (await summarise($, review))
+      async ({ review, details }) => {
+        const summary = (await readSummaries($))[summaryKey(review)] ?? (details && (await summarise($, review, details)))
         if (!summary) return
         await saveSummary($, summaryKey(review), summary, current)
         await update($, reviews, lists => ({
@@ -573,6 +647,7 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const result = await next(e)
     await $.command.register({ name: 'session-pane', description: 'Show or hide the session pane' })
+    for (const key of OLD_SUMMARIES_KEYS) void $.store.delete(key)
     void openPane($)
     $.clock.every(REFRESH_MS, () => void refreshShown($))
     $.clock.every(REFRESH_MS, () => void refreshReviewsShown($))
@@ -699,8 +774,17 @@ export const register: Register = on => {
                 <Text color="blue" wrap="truncate-end">{`@${review.author}`}</Text>
                 <Text dimColor>{age(review.updatedAt, now)}</Text>
               </Box>
-              <Box paddingLeft={2}>
-                <Text dimColor wrap="wrap">{review.summary ?? 'Summarising…'}</Text>
+              <Box paddingLeft={2} flexDirection="column">
+                {review.summary === null ? (
+                  <Text dimColor>Summarising…</Text>
+                ) : (
+                  summaryLines(review.summary).map(line => (
+                    <Text key={line.label ?? line.text} wrap="wrap">
+                      {line.label && <Text bold color={line.label === SINCE_LABEL ? 'yellow' : 'cyan'}>{`${line.label}: `}</Text>}
+                      <Text dimColor>{line.text}</Text>
+                    </Text>
+                  ))
+                )}
               </Box>
             </Box>
           ))}

@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { actions, age, cardWidth, inBatches, checkBar, countChecks, endLabels, endLaterCommand, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, parseReviews, parseSessions, settle, summaryKey, summaryPrompt, terminal, toChanges } from './register'
+import { actions, age, cardWidth, inBatches, checkBar, countChecks, endLabels, endLaterCommand, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, parseReviews, parseSessions, settle, summaryKey, summaryPrompt, bullets, detailsQuery, parseDetails, terminal, toChanges } from './register'
 
 const PANE = {
   plugin: 'session-pane',
@@ -649,6 +649,15 @@ test('PRs awaiting review list with their summaries', async ($, on) => {
   expect(await ui.find({ type: 'Box', overflowY: 'scroll' })).toBeTruthy()
 })
 
+test('each summary line shows its label', async ($, on) => {
+  on('env.get', noEnv)
+  on('state.get', seed({ repo: worktree, reviews: lists([{ ...awaiting, summary: '• Since your review: Caps retries\n• Summary: Retries uploads' }]) }))
+  const ui = await $.ui.mount(PANE)
+  expect(await ui.find({ text: /^Since your review: $/ })).toBeTruthy()
+  expect(await ui.find({ text: /^Caps retries$/ })).toBeTruthy()
+  expect(await ui.find({ text: /^Summary: $/ })).toBeTruthy()
+})
+
 test('a PR not yet summarised says so', async ($, on) => {
   on('env.get', noEnv)
   on('state.get', seed({ reviews: lists([{ ...awaiting, summary: null }]) }))
@@ -672,23 +681,42 @@ const sharedStore = (on: Parameters<Parameters<typeof test>[1]>[1], initial: Rec
   return held
 }
 
-test('Refresh searches for review requests and summarises new PRs with Haiku', async ($, on) => {
-  const held = store({ repo: worktree, reviews: lists([awaiting]) })
+const details = (extra: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    data: {
+      p0: {
+        body: 'Uploads drop on bad wifi.',
+        headRefOid: 'head',
+        baseRefOid: 'base',
+        viewerLatestReview: null,
+        commits: { nodes: [{ commit: { committedDate: '2026-12-07T09:00:00Z', messageHeadline: 'Retry uploads' } }, { commit: { committedDate: '2026-12-07T11:00:00Z', messageHeadline: 'Cap retries at three' } }] },
+        ...extra,
+      },
+    },
+  })
+
+const summarising = (on: Parameters<Parameters<typeof test>[1]>[1], detailsOutput: string, answer: string) => {
   const runs: string[][] = []
   const asked: { model?: string; prompt: string; effort?: string }[] = []
-  on('env.get', noEnv)
-  on('state.get', held.get)
-  on('state.set', held.set)
-  sharedStore(on)
   on('process.run', (_, e) => {
     runs.push(e.argv)
-    const stdout = e.argv[1] === 'search' ? searchOutput : e.argv[2] === 'view' ? JSON.stringify({ body: 'Uploads drop on bad wifi.' }) : '+retry()'
+    const stdout = e.argv[1] === 'search' ? searchOutput : e.argv[2] === 'graphql' ? detailsOutput : '+retry()'
     return { value: { exitCode: 0, stdout, stderr: '' } }
   })
   on('model.complete', (_, e) => {
     asked.push({ model: e.model, prompt: e.prompt, effort: e.effort })
-    return { value: { isAnswered: true, text: ' Adds retries. Fixes drops. ', usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }, model: 'haiku' } }
+    return { value: { isAnswered: true, text: answer, usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }, model: 'haiku' } }
   })
+  return { runs, asked }
+}
+
+test('Refresh searches for review requests and summarises new PRs with Haiku in one bullet', async ($, on) => {
+  const held = store({ repo: worktree, reviews: lists([awaiting]) })
+  on('env.get', noEnv)
+  on('state.get', held.get)
+  on('state.set', held.set)
+  sharedStore(on)
+  const { runs, asked } = summarising(on, details(), ' Adds upload retries. ')
   const ui = await $.ui.mount(PANE)
 
   await ui.press({ key: 'refresh-reviews' })
@@ -696,10 +724,89 @@ test('Refresh searches for review requests and summarises new PRs with Haiku', a
 
   expect(runs[0]).toContain('user-review-requested:@me')
   expect(runs[0]).toContain('--archived=false')
+  expect(runs.filter(argv => argv[2] === 'graphql')).toHaveLength(1)
+  expect(runs.find(argv => argv.some(arg => arg.includes('/compare/')))).toContain('repos/o/api/compare/base...head')
   expect(asked[0]?.model).toBe('haiku')
   expect(asked[0]?.effort).toBe('low')
   expect(asked[0]?.prompt).toContain('Uploads drop on bad wifi.')
-  expect(listed(held).me?.[0]?.summary).toBe('Adds retries. Fixes drops.')
+  expect(asked[0]?.prompt).toContain('+retry()')
+  expect(asked[0]?.prompt).not.toContain('Since your last review')
+  expect(listed(held).me?.[0]?.summary).toBe('• Summary: Adds upload retries.')
+})
+
+test('a PR I reviewed leads with what changed since that review', async ($, on) => {
+  const held = store({ repo: worktree, reviews: lists([awaiting]) })
+  on('env.get', noEnv)
+  on('state.get', held.get)
+  on('state.set', held.set)
+  sharedStore(on)
+  const reviewed = details({ viewerLatestReview: { state: 'COMMENTED', submittedAt: '2026-12-07T10:00:00Z', commit: { oid: 'seen' } } })
+  const { runs, asked } = summarising(on, reviewed, 'Caps retries at three\nRetries failed uploads\nExtra line')
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'refresh-reviews' })
+  for (let i = 0; i < 10; i++) await tick()
+
+  expect(runs.find(argv => argv.some(arg => arg.includes('/compare/')))).toContain('repos/o/api/compare/seen...head')
+  expect(asked[0]?.prompt).toContain('Since your last review:\n+retry()')
+  expect(asked[0]?.prompt).not.toContain('Diff:')
+  expect(listed(held).me?.[0]?.summary).toBe('• Since your review: Caps retries at three\n• Summary: Retries failed uploads')
+})
+
+test('with no new commits since my review, the prompt says so without a diff request', async ($, on) => {
+  const held = store({ repo: worktree, reviews: lists([awaiting]) })
+  on('env.get', noEnv)
+  on('state.get', held.get)
+  on('state.set', held.set)
+  sharedStore(on)
+  const reviewed = details({ viewerLatestReview: { state: 'APPROVED', submittedAt: '2026-12-07T12:00:00Z', commit: { oid: 'head' } } })
+  const { runs, asked } = summarising(on, reviewed, '• No code changes since your review\n• Retries failed uploads')
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'refresh-reviews' })
+  for (let i = 0; i < 10; i++) await tick()
+
+  expect(runs.some(argv => argv.some(arg => arg.includes('/compare/')))).toBe(false)
+  expect(asked[0]?.prompt).toContain('Since your last review:\n(no code changes)')
+})
+
+test('when the reviewed commit is gone, the commits after the review stand in for the diff', async ($, on) => {
+  const held = store({ repo: worktree, reviews: lists([awaiting]) })
+  on('env.get', noEnv)
+  on('state.get', held.get)
+  on('state.set', held.set)
+  sharedStore(on)
+  const reviewed = details({ viewerLatestReview: { state: 'COMMENTED', submittedAt: '2026-12-07T10:00:00Z', commit: { oid: 'force-pushed' } } })
+  const asked: string[] = []
+  on('process.run', (_, e) => {
+    const isCompare = e.argv.some(arg => arg.includes('/compare/'))
+    const stdout = e.argv[1] === 'search' ? searchOutput : e.argv[2] === 'graphql' ? reviewed : ''
+    return { value: { exitCode: isCompare ? 1 : 0, stdout, stderr: '' } }
+  })
+  on('model.complete', (_, e) => {
+    asked.push(e.prompt)
+    return { value: { isAnswered: true, text: '• Caps retries', usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }, model: 'haiku' } }
+  })
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'refresh-reviews' })
+  for (let i = 0; i < 10; i++) await tick()
+
+  expect(asked[0]).toContain('Since your last review:\n- Cap retries at three')
+  expect(asked[0]).not.toContain('- Retry uploads\n\nDescription')
+})
+
+test('one GraphQL query fetches the details of every PR, matched back by alias', () => {
+  const query = detailsQuery(['https://github.com/o/a/pull/1', 'https://github.com/o/b/pull/2'])
+  expect(query).toContain('p0: resource(url: "https://github.com/o/a/pull/1")')
+  expect(query).toContain('p1: resource(url: "https://github.com/o/b/pull/2")')
+  expect(parseDetails(JSON.stringify({ data: { p1: { body: 'b' } } }), 2)).toEqual([null, { body: 'b' }])
+  expect(parseDetails('not json', 2)).toEqual([null, null])
+})
+
+test('a reply keeps one labelled line per section', () => {
+  expect(bullets(' Caps retries \n\n• Retries uploads\n- Third', true)).toBe('• Since your review: Caps retries\n• Summary: Retries uploads')
+  expect(bullets('Retries uploads\nExtra', false)).toBe('• Summary: Retries uploads')
 })
 
 test('a summary another session stored is reused without asking Haiku', async ($, on) => {
@@ -710,7 +817,7 @@ test('a summary another session stored is reused without asking Haiku', async ($
   on('state.set', held.set)
   const shared = sharedStore(on)
   on('process.run', (_, e) => {
-    if (e.argv[1] === 'search') shared.set('review-bullets', { value: { [summaryKey(awaiting)]: '• From another session' }, version: 1 })
+    if (e.argv[1] === 'search') shared.set('review-bullets-3', { value: { [summaryKey(awaiting)]: '• From another session' }, version: 1 })
     return { value: { exitCode: 0, stdout: searchOutput, stderr: '' } }
   })
   on('model.complete', () => {
@@ -736,7 +843,7 @@ test('a tab loads on its first visit and is not fetched again when switching bac
   on('env.get', noEnv)
   on('state.get', held.get)
   on('state.set', held.set)
-  sharedStore(on, { 'review-bullets': { [`https://github.com/o/api/pull/7@${awaiting.updatedAt}`]: '• Renames a flag' } })
+  sharedStore(on, { 'review-bullets-3': { [`https://github.com/o/api/pull/7@${awaiting.updatedAt}`]: '• Renames a flag' } })
   on('process.run', (_, e) => {
     if (e.argv[1] === 'search') searches.push(e.argv)
     return { value: { exitCode: 0, stdout: teamSearch, stderr: '' } }
@@ -802,7 +909,7 @@ test('ages read in minutes, hours, then days', () => {
 })
 
 test('a long diff is cut and marked truncated', () => {
-  const prompt = summaryPrompt('T', '', 'x'.repeat(30_000))
+  const prompt = summaryPrompt({ title: 'T', body: '', commits: [], diff: 'x'.repeat(30_000), since: null })
   expect(prompt).toContain('Diff (truncated)')
   expect(prompt).toContain('(none)')
   expect(prompt.length).toBeLessThan(21_000)
