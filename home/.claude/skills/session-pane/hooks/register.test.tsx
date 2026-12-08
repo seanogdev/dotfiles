@@ -11,7 +11,7 @@ const PANE = {
 } as const
 const worktree = { root: '/r/.claude/worktrees/x', branch: 'x', isDefault: false, isWorktree: true, github: 'https://github.com/o/r' }
 
-const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], changes: [], skills: {}, pr: null, sessions: [], ending: false, reviews: [] }
+const DEFAULTS: Record<string, unknown> = { repo: null, ports: [], changes: [], skills: {}, pr: null, sessions: [], ending: false, reviews: { shape: 'review-lists', value: { me: null, teams: null } }, reviewScope: 'me' }
 const noEnv = () => ({ value: undefined })
 const store = (values: Record<string, unknown>) => {
   const held = new Map(Object.entries({ ...DEFAULTS, ...values }).map(([key, value]) => [key, { value, version: 1 }]))
@@ -632,13 +632,15 @@ const awaiting = {
   isDraft: false,
   summary: 'Retries failed uploads three times. It stops lost files on flaky networks.',
 }
+const lists = (me: unknown[] | null, teams: unknown[] | null = null) => ({ shape: 'review-lists', value: { me, teams } })
+const listed = (held: { held: Map<string, { value: unknown }> }) => (held.held.get('reviews')?.value as { value: Record<string, { summary: string | null; number: number }[] | null> }).value
 const searchOutput = JSON.stringify([
   { number: 42, title: awaiting.title, url: awaiting.url, repository: { nameWithOwner: 'o/api' }, author: { login: 'sam' }, updatedAt: awaiting.updatedAt, isDraft: false },
 ])
 
 test('PRs awaiting review list with their summaries', async ($, on) => {
   on('env.get', noEnv)
-  on('state.get', seed({ repo: worktree, reviews: [awaiting] }))
+  on('state.get', seed({ repo: worktree, reviews: lists([awaiting]) }))
   const ui = await $.ui.mount(PANE)
 
   expect(await ui.find({ type: 'Link', label: 'api#42' })).toBeTruthy()
@@ -649,7 +651,7 @@ test('PRs awaiting review list with their summaries', async ($, on) => {
 
 test('a PR not yet summarised says so', async ($, on) => {
   on('env.get', noEnv)
-  on('state.get', seed({ reviews: [{ ...awaiting, summary: null }] }))
+  on('state.get', seed({ reviews: lists([{ ...awaiting, summary: null }]) }))
   const ui = await $.ui.mount(PANE)
 
   expect(await ui.find({ text: /Summarising…/ })).toBeTruthy()
@@ -671,7 +673,7 @@ const sharedStore = (on: Parameters<Parameters<typeof test>[1]>[1], initial: Rec
 }
 
 test('Refresh searches for review requests and summarises new PRs with Haiku', async ($, on) => {
-  const held = store({ repo: worktree, reviews: [awaiting] })
+  const held = store({ repo: worktree, reviews: lists([awaiting]) })
   const runs: string[][] = []
   const asked: { model?: string; prompt: string; effort?: string }[] = []
   on('env.get', noEnv)
@@ -697,11 +699,11 @@ test('Refresh searches for review requests and summarises new PRs with Haiku', a
   expect(asked[0]?.model).toBe('haiku')
   expect(asked[0]?.effort).toBe('low')
   expect(asked[0]?.prompt).toContain('Uploads drop on bad wifi.')
-  expect((held.held.get('reviews')?.value as { summary: string }[])[0]?.summary).toBe('Adds retries. Fixes drops.')
+  expect(listed(held).me?.[0]?.summary).toBe('Adds retries. Fixes drops.')
 })
 
 test('a summary another session stored is reused without asking Haiku', async ($, on) => {
-  const held = store({ repo: worktree, reviews: [{ ...awaiting, summary: null }] })
+  const held = store({ repo: worktree, reviews: lists([{ ...awaiting, summary: null }]) })
   let asked = 0
   on('env.get', noEnv)
   on('state.get', held.get)
@@ -721,7 +723,68 @@ test('a summary another session stored is reused without asking Haiku', async ($
   for (let i = 0; i < 10; i++) await tick()
 
   expect(asked).toBe(0)
-  expect((held.held.get('reviews')?.value as { summary: string }[])[0]?.summary).toBe('• From another session')
+  expect(listed(held).me?.[0]?.summary).toBe('• From another session')
+})
+
+const teamSearch = JSON.stringify([
+  { number: 7, title: 'Rename the billing flag', url: 'https://github.com/o/api/pull/7', repository: { nameWithOwner: 'o/api' }, author: { login: 'kim' }, updatedAt: awaiting.updatedAt, isDraft: false },
+])
+
+test('a tab loads on its first visit and is not fetched again when switching back', async ($, on) => {
+  const held = store({ repo: worktree, reviews: lists([awaiting]) })
+  const searches: string[][] = []
+  on('env.get', noEnv)
+  on('state.get', held.get)
+  on('state.set', held.set)
+  sharedStore(on, { 'review-bullets': { [`https://github.com/o/api/pull/7@${awaiting.updatedAt}`]: '• Renames a flag' } })
+  on('process.run', (_, e) => {
+    if (e.argv[1] === 'search') searches.push(e.argv)
+    return { value: { exitCode: 0, stdout: teamSearch, stderr: '' } }
+  })
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ type: 'Button', label: 'Me 1' })).toBeTruthy()
+  expect(await ui.find({ type: 'Button', label: 'Me + teams' })).toBeTruthy()
+
+  await ui.press({ key: 'review-tab-teams' })
+  for (let i = 0; i < 10; i++) await tick()
+  expect(searches).toHaveLength(1)
+  expect(searches[0]).toContain('--review-requested=@me')
+  await ui.unmount()
+  const redrawn = await $.ui.mount(PANE)
+  expect(await redrawn.find({ text: /Rename the billing flag/ })).toBeTruthy()
+  expect(await redrawn.find({ type: 'Button', label: 'Me + teams 1' })).toBeTruthy()
+  expect(listed(held).me?.[0]?.number).toBe(42)
+
+  await redrawn.press({ key: 'review-tab-me' })
+  await redrawn.press({ key: 'review-tab-teams' })
+  for (let i = 0; i < 10; i++) await tick()
+  expect(searches).toHaveLength(1)
+})
+
+test('Refresh reloads only the tab on screen', async ($, on) => {
+  const held = store({ repo: worktree, reviews: lists([awaiting], []), reviewScope: 'teams' })
+  const searches: string[][] = []
+  on('env.get', noEnv)
+  on('state.get', held.get)
+  on('state.set', held.set)
+  sharedStore(on)
+  on('process.run', (_, e) => {
+    if (e.argv[1] === 'search') searches.push(e.argv)
+    return { value: { exitCode: 1, stdout: '', stderr: '' } }
+  })
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'refresh-reviews' })
+  expect(searches).toHaveLength(1)
+  expect(searches[0]).toContain('--review-requested=@me')
+})
+
+test('an empty tab says so', async ($, on) => {
+  on('env.get', noEnv)
+  on('state.get', seed({ reviews: lists([], null) }))
+  const ui = await $.ui.mount(PANE)
+  expect(await ui.find({ text: /Nothing waiting on you here/ })).toBeTruthy()
 })
 
 test('a stored summary is reused while the PR is unchanged', () => {

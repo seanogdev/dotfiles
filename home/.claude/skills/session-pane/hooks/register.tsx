@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Hook, Register, VcsChange, VcsDiffFile } from 'claude-code'
 
-import type { Change, ChangeStatus, Checks, Pr, Repo, Review, Session, SkillRun } from '../types'
+import type { Change, ChangeStatus, Checks, Pr, Repo, Review, ReviewLists, ReviewScope, Session, SkillRun } from '../types'
 
 type Api = Parameters<Hook<'session.start'>>[0]
 
@@ -12,7 +12,8 @@ const skills = atom({ plugin: 'session-pane', key: 'skills' } as const, {})
 const sessions = atom({ plugin: 'session-pane', key: 'sessions' } as const, [])
 const pr = atom({ plugin: 'session-pane', key: 'pr' } as const, null, { shape: 'pr-2' })
 const ending = atom({ plugin: 'session-pane', key: 'ending' } as const, false)
-const reviews = atom({ plugin: 'session-pane', key: 'reviews' } as const, [])
+const reviews = atom({ plugin: 'session-pane', key: 'reviews' } as const, { me: null, teams: null } as ReviewLists, { shape: 'review-lists' })
+const reviewScope = atom({ plugin: 'session-pane', key: 'reviewScope' } as const, 'me' as ReviewScope)
 
 const PANE = 'session'
 const REFRESH_MS = 60_000
@@ -69,6 +70,7 @@ const SESSION_STATES: Record<string, { glyph: string; colour: string }> = {
   idle: { glyph: '✓', colour: 'green' },
 }
 const REVIEW_FIELDS = 'number,title,url,repository,author,updatedAt,isDraft'
+const REVIEW_FILTERS: Record<ReviewScope, string> = { me: 'user-review-requested:@me', teams: '--review-requested=@me' }
 const MAX_REVIEWS = 30
 const SUMMARY_CONCURRENCY = 4
 const MAX_DIFF = 20_000
@@ -385,7 +387,7 @@ async function summarise($: Api, review: Review) {
   return reply.isAnswered ? reply.text.trim() : null
 }
 
-let isSummarising = false
+const loadingScopes = new Set<ReviewScope>()
 
 const readSummaries = async ($: Api) => ((await $.store.get(SUMMARIES_KEY)) ?? {}) as Record<string, string>
 
@@ -398,18 +400,20 @@ async function saveSummary($: Api, key: string, summary: string, current: Set<st
   }
 }
 
-async function refreshReviews($: Api) {
-  if (isSummarising) return
-  isSummarising = true
+async function refreshReviews($: Api, scope?: ReviewScope) {
+  const loading = scope ?? (await read($, reviewScope))
+  if (loadingScopes.has(loading)) return
+  loadingScopes.add(loading)
   try {
     const { exitCode, stdout } = await $.process.run(
-      ['gh', 'search', 'prs', 'user-review-requested:@me', '--state=open', '--archived=false', '--sort=updated', '--json', REVIEW_FIELDS, '--limit', String(MAX_REVIEWS)],
+      ['gh', 'search', 'prs', REVIEW_FILTERS[loading], '--state=open', '--archived=false', '--sort=updated', '--json', REVIEW_FIELDS, '--limit', String(MAX_REVIEWS)],
       { timeoutMs: 20000 },
     )
     if (exitCode !== 0) return
     const found = parseReviews(stdout, await readSummaries($))
-    await update($, reviews, () => found)
-    const current = new Set(found.map(summaryKey))
+    await update($, reviews, lists => ({ ...lists, [loading]: found }))
+    const lists = await read($, reviews)
+    const current = new Set([...(lists.me ?? []), ...(lists.teams ?? [])].map(summaryKey))
     await inBatches(
       found.filter(review => !review.summary),
       SUMMARY_CONCURRENCY,
@@ -417,11 +421,14 @@ async function refreshReviews($: Api) {
         const summary = (await readSummaries($))[summaryKey(review)] ?? (await summarise($, review))
         if (!summary) return
         await saveSummary($, summaryKey(review), summary, current)
-        await update($, reviews, list => list.map(other => (other.url === review.url ? { ...other, summary } : other)))
+        await update($, reviews, lists => ({
+          me: lists.me?.map(other => (other.url === review.url ? { ...other, summary } : other)) ?? null,
+          teams: lists.teams?.map(other => (other.url === review.url ? { ...other, summary } : other)) ?? null,
+        }))
       },
     )
   } finally {
-    isSummarising = false
+    loadingScopes.delete(loading)
   }
 }
 
@@ -600,7 +607,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Link, Text } = $.ui.resolve(e)
-    const [current, listening, edited, runs, open, colour, name, program, rexBin, rexBlock, background, configDir, awaiting] = await Promise.all([
+    const [current, listening, edited, runs, open, colour, name, program, rexBin, rexBlock, background, configDir, lists, scope] = await Promise.all([
       read($, repo),
       read($, ports),
       read($, changes),
@@ -614,6 +621,7 @@ export const register: Register = on => {
       read($, sessions),
       $.env.get('CLAUDE_CONFIG_DIR'),
       read($, reviews),
+      read($, reviewScope),
     ])
     const badge = parseColour(colour)
     const session = badge && name?.trim() && (
@@ -657,14 +665,33 @@ export const register: Register = on => {
     )
 
     const now = Date.now()
-    const awaitingReview = awaiting.length > 0 && (
+    const shown = lists[scope]
+    const selectScope = (value: ReviewScope) => {
+      void update($, reviewScope, () => value)
+      if (!lists[value]) void refreshReviews($, value)
+    }
+    const tab = (value: ReviewScope, text: string) => {
+      const label = lists[value] ? `${text} ${lists[value].length}` : text
+      return (
+        <Button key={`review-tab-${value}`} plain label={label} onPress={() => selectScope(value)}>
+          <Text bold={scope === value} color={scope === value ? 'cyan' : undefined} dimColor={scope !== value}>{label}</Text>
+        </Button>
+      )
+    }
+    const awaitingReview = !(lists.me?.length === 0 && lists.teams?.length === 0) && (
       <Box flexDirection="column" borderStyle="round" borderColor="cyan" paddingX={1}>
         <Box justifyContent="space-between" gap={1}>
-          <Text bold color="cyan">{`󰈈 Awaiting your review ${awaiting.length}`}</Text>
+          <Box gap={2}>
+            <Text bold color="cyan">󰈈 Awaiting review</Text>
+            {tab('me', 'Me')}
+            {tab('teams', 'Me + teams')}
+          </Box>
           <Button key="refresh-reviews" plain label="↻ Refresh" onPress={() => void refreshReviews($)} />
         </Box>
         <Box overflowY="scroll" flexDirection="column">
-          {awaiting.map(review => (
+          {!shown && <Text dimColor>Loading…</Text>}
+          {shown?.length === 0 && <Text dimColor>Nothing waiting on you here.</Text>}
+          {shown?.map(review => (
             <Box key={review.url} flexDirection="column">
               <Text bold dimColor={review.isDraft} wrap="truncate-end">{review.title}</Text>
               <Box gap={1}>
