@@ -72,9 +72,9 @@ const REVIEW_FIELDS = 'number,title,url,repository,author,updatedAt,isDraft'
 const MAX_REVIEWS = 30
 const SUMMARY_CONCURRENCY = 4
 const MAX_DIFF = 20_000
-const SUMMARIES_KEY = 'review-summaries'
+const SUMMARIES_KEY = 'review-bullets'
 const SUMMARY_SYSTEM =
-  'You summarise GitHub pull requests for a reviewer. Answer in exactly two plain sentences: what the PR changes and why. No preamble, no markdown.'
+  'You summarise GitHub pull requests for a reviewer. Answer with two or three lines, each starting with "• " and at most 12 words: what changes and why. No preamble, no other markdown.'
 const CARD_MIN = 36
 const CARD_GAP = 2
 
