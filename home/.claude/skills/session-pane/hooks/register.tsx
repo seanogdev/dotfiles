@@ -392,7 +392,7 @@ async function refreshReviews($: Api) {
   isSummarising = true
   try {
     const { exitCode, stdout } = await $.process.run(
-      ['gh', 'search', 'prs', '--review-requested=@me', '--state=open', '--sort=updated', '--json', REVIEW_FIELDS, '--limit', String(MAX_REVIEWS)],
+      ['gh', 'search', 'prs', 'user-review-requested:@me', '--state=open', '--sort=updated', '--json', REVIEW_FIELDS, '--limit', String(MAX_REVIEWS)],
       { timeoutMs: 20000 },
     )
     if (exitCode !== 0) return
