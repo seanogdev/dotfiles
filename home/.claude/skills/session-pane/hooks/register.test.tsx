@@ -693,6 +693,7 @@ test('Refresh searches for review requests and summarises new PRs with Haiku', a
   for (let i = 0; i < 10; i++) await tick()
 
   expect(runs[0]).toContain('user-review-requested:@me')
+  expect(runs[0]).toContain('--archived=false')
   expect(asked[0]?.model).toBe('haiku')
   expect(asked[0]?.effort).toBe('low')
   expect(asked[0]?.prompt).toContain('Uploads drop on bad wifi.')
