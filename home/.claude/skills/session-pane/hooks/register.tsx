@@ -666,17 +666,11 @@ export const register: Register = on => {
         <Box overflowY="scroll" flexDirection="column">
           {awaiting.map(review => (
             <Box key={review.url} flexDirection="column">
+              <Text bold dimColor={review.isDraft} wrap="truncate-end">{review.title}</Text>
               <Box gap={1}>
-                <Box flexShrink={0}>
-                  <Link href={review.url} label={`${review.repo.split('/').at(-1)}#${review.number}`} />
-                </Box>
-                <Box flexGrow={1} flexShrink={1}>
-                  <Text bold dimColor={review.isDraft} wrap="truncate-end">{review.title}</Text>
-                </Box>
-                <Box flexShrink={0} gap={1}>
-                  <Text color="blue" wrap="truncate-end">{`@${review.author}`}</Text>
-                  <Text dimColor>{age(review.updatedAt, now)}</Text>
-                </Box>
+                <Link href={review.url} label={`${review.repo.split('/').at(-1)}#${review.number}`} />
+                <Text color="blue" wrap="truncate-end">{`@${review.author}`}</Text>
+                <Text dimColor>{age(review.updatedAt, now)}</Text>
               </Box>
               <Box paddingLeft={2}>
                 <Text dimColor wrap="wrap">{review.summary ?? 'Summarising…'}</Text>
