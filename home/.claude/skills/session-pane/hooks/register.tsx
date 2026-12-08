@@ -131,17 +131,11 @@ export const terminal = (program: string | undefined, root: string, rexBin?: str
     return {
       vertical: [rex, 'split', ...anchor, '--split=right', '-c', root],
       horizontal: [rex, 'split', ...anchor, '--split=below', '-c', root],
-      attach: (session: Session) => [rex, 'split', ...anchor, '--split=right', '-c', session.cwd, '--label', session.name, '--', ...attachCommand(session, configDir)],
     }
   if (program === 'ghostty')
     return {
       vertical: [...ghostty(GHOSTTY_SPLIT('right')), root],
       horizontal: [...ghostty(GHOSTTY_SPLIT('down')), root],
-      attach: (session: Session) => [
-        ...ghostty('set initial input of config to item 2 of argv', GHOSTTY_SPLIT('right')),
-        session.cwd,
-        `${attachCommand(session, configDir).map(quote).join(' ')}\n`,
-      ],
     }
   return null
 }
@@ -163,10 +157,11 @@ export const endLaterCommand = (session: Session, configDir?: string) => {
 
 export const parseSessions = (output: string, currentId = ''): Session[] => {
   try {
-    return (JSON.parse(output) as Record<string, string | undefined>[])
+    return (JSON.parse(output) as (Record<string, string | undefined> & { pid?: number })[])
       .filter(raw => raw.kind === 'background' && raw.sessionId)
       .map(raw => ({
         id: raw.id || (raw.sessionId ?? '').slice(0, 8),
+        pid: raw.pid,
         name: raw.name || raw.id || '',
         cwd: raw.cwd ?? '',
         state: raw.state || raw.status || '',
@@ -554,6 +549,35 @@ async function openTerminal($: Api, argv: string[]) {
   if (exitCode !== 0) await $.ui.toast(`Couldn't open a terminal: ${stderr.trim() || `exit ${exitCode}`}`)
 }
 
+const DETACH =
+  'kill -TERM "$1" || exit 1; for _ in $(seq 1 50); do kill -0 "$1" 2>/dev/null || exit 0; sleep 0.1; done; exit 1'
+
+const parsed = <T,>(output: string): T | null => {
+  try {
+    return JSON.parse(output) as T
+  } catch {
+    return null
+  }
+}
+
+export const attachedClient = (output: string, sessionPid: number) => {
+  const foreground = parsed<{ foreground?: { pid?: number; name?: string } }>(output)?.foreground
+  return foreground?.name === 'claude' && foreground.pid && foreground.pid !== sessionPid ? foreground.pid : null
+}
+
+async function switchSession($: Api, target: Session, self: Session | undefined, rex: string, configDir?: string) {
+  const fail = (why: string) => $.ui.toast(`Can't switch to ${target.name}: ${why}`)
+  if (!self?.pid) return fail('this session is not a background session, so it cannot be backgrounded.')
+  const run = (...argv: string[]) => $.process.run(argv, { timeoutMs: 10000 })
+  const block = parsed<{ block?: { block_id?: string } }>((await run('env', '-u', 'REX_BLOCK', rex, 'block', 'inspect', '--json')).stdout)?.block?.block_id
+  if (!block) return fail('switching needs Rex.')
+  const client = attachedClient((await run(rex, 'do', '-b', block, 'com.superlogical.terminal.process')).stdout, self.pid)
+  if (!client) return fail('the focused Rex block is not a Claude client.')
+  if ((await run('bash', '-c', DETACH, 'detach', String(client))).exitCode !== 0) return fail('this session did not detach.')
+  await run(rex, 'send', '-b', block, attachCommand(target, configDir).map(quote).join(' '))
+  await run(rex, 'send-key', '-b', block, 'enter')
+}
+
 async function openSplit($: Api, argv: string[] | undefined, program: string | undefined) {
   if (argv) return openTerminal($, argv)
   await $.ui.toast(`Splits need Rex or Ghostty, not ${program || 'an unknown terminal'}.`)
@@ -718,12 +742,12 @@ export const register: Register = on => {
             <Box key={other.id} gap={1}>
               <Text color={state.colour}>{state.glyph}</Text>
               <Box flexShrink={1}>
-                {shell ? (
-                  <Button key={`attach:${other.id}`} plain label={other.name} onPress={() => void openTerminal($, shell.attach(other))}>
+                {other.isCurrent ? (
+                  <Text bold wrap="truncate-end">{other.name}</Text>
+                ) : (
+                  <Button key={`switch:${other.id}`} plain label={other.name} onPress={() => void switchSession($, other, self, rexBin ? `${rexBin}/rex` : 'rex', configDir)}>
                     <Text wrap="truncate-end">{other.name}</Text>
                   </Button>
-                ) : (
-                  <Text wrap="truncate-end">{other.name}</Text>
                 )}
               </Box>
               <Text dimColor wrap="truncate-start">{other.cwd.split('/').at(-1)}</Text>

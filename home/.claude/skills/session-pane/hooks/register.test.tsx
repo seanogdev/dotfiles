@@ -87,28 +87,71 @@ test('Ghostty opens through AppleScript with the root as an argument', () => {
   expect(terminal('Apple_Terminal', '/r')).toBeNull()
 })
 
-test('sessions list above the cards and open with claude attach in a split', async ($, on) => {
-  on('env.get', (_, e) => ({ value: { TERM_PROGRAM: 'rex', REX_BLOCK: 'block:1', CLAUDE_CONFIG_DIR: '/h/.claude-work' }[e.name] }))
-  on('state.get', seed({ repo: worktree, sessions: [{ id: 'fee22539', name: 'pr feedback', cwd: '/p/lightspeed', state: 'working' }] }))
+const switching = (fail: Partial<Record<'inspect' | 'process' | 'detach', true>> = {}) => {
   const runs: (readonly string[])[] = []
-  on('process.run', (_, e) => (runs.push(e.argv), { value: { exitCode: 0, stdout: '', stderr: '' } }))
+  const toasts: string[] = []
+  const answer = (argv: readonly string[]) => {
+    if (argv.includes('inspect')) return fail.inspect ? { exitCode: 1, stdout: '' } : { exitCode: 0, stdout: JSON.stringify({ block: { block_id: 'block:9' } }) }
+    if (argv.includes('com.superlogical.terminal.process'))
+      return { exitCode: 0, stdout: JSON.stringify({ foreground: fail.process ? { pid: 500, name: 'claude' } : { pid: 26666, name: 'claude' } }) }
+    if (argv[0] === 'bash') return { exitCode: fail.detach ? 1 : 0, stdout: '' }
+    return { exitCode: 0, stdout: '' }
+  }
+  return { runs, toasts, answer }
+}
+const me = { id: 'aaaa1111', pid: 500, name: 'me', cwd: '/a', state: 'working', isCurrent: true }
+const target = { id: 'fee22539', pid: 600, name: 'pr feedback', cwd: '/p/lightspeed', state: 'working' }
+
+test('a session switches in place: this one detaches to the background and the block attaches the other', async ($, on) => {
+  on('env.get', (_, e) => ({ value: { REX_BIN_DIR: '/rex/bin', CLAUDE_CONFIG_DIR: '/h/.claude-work' }[e.name] }))
+  on('state.get', seed({ repo: worktree, sessions: [me, target] }))
+  const { runs, answer } = switching()
+  on('process.run', (_, e) => (runs.push(e.argv), { value: { ...answer(e.argv), stderr: '' } }))
   const ui = await $.ui.mount(PANE)
 
-  expect(await ui.find({ type: 'Text', text: /Sessions 1/ })).toBeDefined()
-  await ui.press({ key: 'attach:fee22539' })
-  await tick()
-  expect(runs.at(-1)).toEqual(['rex', 'split', '-b', 'block:1', '--split=right', '-c', '/p/lightspeed', '--label', 'pr feedback', '--', 'env', 'CLAUDE_CONFIG_DIR=/h/.claude-work', 'claude', 'attach', 'fee22539'])
+  expect(await ui.find({ type: 'Text', text: /Sessions 2/ })).toBeDefined()
+  expect(await ui.find({ type: 'Button', key: 'switch:aaaa1111' })).toBeUndefined()
+  await ui.press({ key: 'switch:fee22539' })
+  for (let i = 0; i < 5; i++) await tick()
+  expect(runs).toContainEqual(['env', '-u', 'REX_BLOCK', '/rex/bin/rex', 'block', 'inspect', '--json'])
+  expect(runs.find(argv => argv[0] === 'bash')?.at(-1)).toBe('26666')
+  expect(runs.slice(-2)).toEqual([
+    ['/rex/bin/rex', 'send', '-b', 'block:9', 'env CLAUDE_CONFIG_DIR=/h/.claude-work claude attach fee22539'],
+    ['/rex/bin/rex', 'send-key', '-b', 'block:9', 'enter'],
+  ])
+  expect(runs.some(argv => argv.includes('split'))).toBe(false)
   await ui.unmount()
 })
+
+for (const [why, state, fail, message] of [
+  ['this session is not in the background', { sessions: [target] }, {}, /not a background session/],
+  ['Rex is missing', { sessions: [me, target] }, { inspect: true }, /needs Rex/],
+  ['the focused block is the session itself', { sessions: [me, target] }, { process: true }, /not a Claude client/],
+  ['the client does not close', { sessions: [me, target] }, { detach: true }, /did not detach/],
+] as const)
+  test(`switching fails and attaches nothing when ${why}`, async ($, on) => {
+    on('env.get', noEnv)
+    on('state.get', seed({ repo: worktree, ...state }))
+    const { runs, toasts, answer } = switching(fail)
+    on('process.run', (_, e) => (runs.push(e.argv), { value: { ...answer(e.argv), stderr: '' } }))
+    on('ui.toast', (_, e) => (toasts.push(e.text), { value: {} }))
+    const ui = await $.ui.mount(PANE)
+
+    await ui.press({ key: 'switch:fee22539' })
+    for (let i = 0; i < 5; i++) await tick()
+    expect(toasts.at(-1)).toMatch(message)
+    expect(runs.some(argv => argv.includes('send') || argv.includes('send-key'))).toBe(false)
+    await ui.unmount()
+  })
 
 test('claude agents output keeps only the background sessions', () => {
   const output = JSON.stringify([
     { kind: 'interactive', sessionId: 'aaaa', name: 'me', cwd: '/a', status: 'busy' },
-    { kind: 'background', id: 'fee22539', sessionId: 'fee22539-1', name: 'pr feedback', cwd: '/b', status: 'busy', state: 'working' },
+    { kind: 'background', id: 'fee22539', pid: 600, sessionId: 'fee22539-1', name: 'pr feedback', cwd: '/b', status: 'busy', state: 'working' },
     { kind: 'background', sessionId: '7b865daa-1', name: 'issue', cwd: '/c', status: 'idle' },
   ])
   expect(parseSessions(output, '7b865daa-1')).toEqual([
-    { id: 'fee22539', name: 'pr feedback', cwd: '/b', state: 'working', isCurrent: false },
+    { id: 'fee22539', pid: 600, name: 'pr feedback', cwd: '/b', state: 'working', isCurrent: false },
     { id: '7b865daa', name: 'issue', cwd: '/c', state: 'idle', isCurrent: true },
   ])
   expect(parseSessions('not json')).toEqual([])
@@ -189,12 +232,6 @@ test('the current session has no end button', async ($, on) => {
 
   expect(await ui.find({ type: 'Button', key: 'end:aaaa1111' })).toBeUndefined()
   await ui.unmount()
-})
-
-test('Ghostty attaches by typing claude attach into a split', () => {
-  const session = { id: 'fee22539', name: 'x', cwd: '/b', state: '' }
-  expect(terminal('ghostty', '/r')!.attach(session).slice(-2)).toEqual(['/b', 'claude attach fee22539\n'])
-  expect(terminal('ghostty', '/r', undefined, undefined, "/h/it's")!.attach(session).at(-1)).toBe("env 'CLAUDE_CONFIG_DIR=/h/it'\\''s' claude attach fee22539\n")
 })
 
 test('outside a repo the pane says so', async ($, on) => {

@@ -1,7 +1,7 @@
 export type Repo = { root: string; branch: string; isDefault: boolean; isWorktree: boolean; github: string | null }
 export type ChangeStatus = 'M' | 'A' | 'D' | '?' | 'R' | 'U'
 export type Change = { path: string; status: ChangeStatus; added: number; removed: number }
-export type Session = { id: string; name: string; cwd: string; state: string; isCurrent?: boolean }
+export type Session = { id: string; pid?: number; name: string; cwd: string; state: string; isCurrent?: boolean }
 export type SkillRun = 'queued' | 'running'
 export type Checks = { passed: number; failed: number; pending: number }
 export type Pr = {
