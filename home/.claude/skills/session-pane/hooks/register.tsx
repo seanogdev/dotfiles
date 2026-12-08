@@ -763,7 +763,7 @@ export const register: Register = on => {
           </Box>
           <Button key="refresh-reviews" plain label="↻ Refresh" onPress={() => void refreshReviews($)} />
         </Box>
-        <Box overflowY="scroll" flexDirection="column">
+        <Box flexDirection="column">
           {!shown && <Text dimColor>Loading…</Text>}
           {shown?.length === 0 && <Text dimColor>Nothing waiting on you here.</Text>}
           {shown?.map(review => (
@@ -794,7 +794,7 @@ export const register: Register = on => {
 
     if (!current)
       return (
-        <Box flexDirection="column" rowGap={1}>
+        <Box overflowY="scroll" flexDirection="column" rowGap={1}>
           {session}
           {others}
           {awaitingReview}
@@ -810,7 +810,7 @@ export const register: Register = on => {
     const bar = open ? checkBar(open.checks, Math.max(6, inner - counts.reduce((sum, n) => sum + String(n).length + 2, 0))) : []
 
     return (
-      <Box flexDirection="column" rowGap={1}>
+      <Box overflowY="scroll" flexDirection="column" rowGap={1}>
         {session}
         {others}
         <Box flexWrap="wrap" columnGap={CARD_GAP} rowGap={1}>

@@ -646,7 +646,13 @@ test('PRs awaiting review list with their summaries', async ($, on) => {
   expect(await ui.find({ type: 'Link', label: 'api#42' })).toBeTruthy()
   expect(await ui.find({ text: /Retries failed uploads/ })).toBeTruthy()
   expect(await ui.find({ text: /@sam/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Box', overflowY: 'scroll' })).toBeTruthy()
+})
+
+test('the whole pane scrolls as one', async ($, on) => {
+  on('env.get', noEnv)
+  on('state.get', seed({ repo: worktree, reviews: lists([awaiting]) }))
+  const ui = await $.ui.mount(PANE)
+  expect(await ui.drawn()).toMatchObject({ type: 'Box', props: { overflowY: 'scroll' } })
 })
 
 test('each summary line shows its label', async ($, on) => {
