@@ -1,0 +1,1 @@
+{ "name": "session-bridge", "version": "0.1.0", "description": "Shares the session with Herdr's session mod through ~/.local/state/session-bridge/<HC_TERMINAL_ID>.json: the commands running since the last turn ended, when that turn ended, and the session id; and runs the slash commands Herdr writes to <HC_TERMINAL_ID>.request.json." }
