@@ -224,6 +224,15 @@
       "installedAt": "2026-10-02T16:02:59Z",
       "updatedAt": "2026-12-07T10:45:24Z"
     },
+    "security-audit": {
+      "source": "cloudflare/security-audit-skill",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/cloudflare/security-audit-skill.git",
+      "skillPath": "skills/security-audit/SKILL.md",
+      "skillFolderHash": "c6fdebdf88c1098f17d5c1943f3c548547b20d56",
+      "installedAt": "2026-12-10T16:31:54Z",
+      "updatedAt": "2026-12-10T16:31:54Z"
+    },
     "ship": {
       "source": "seanogdev/skills",
       "sourceType": "github",
