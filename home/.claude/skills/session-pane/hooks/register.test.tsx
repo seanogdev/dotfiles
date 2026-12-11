@@ -123,6 +123,37 @@ test('a session switches in place: this one detaches to the background and the b
   await ui.unmount()
 })
 
+test('a background session splits the focused Rex block, not the one its daemon started in', async ($, on) => {
+  on('env.get', (_, e) => ({ value: { REX_BIN_DIR: '/rex/bin', REX_BLOCK: 'block:1' }[e.name] }))
+  on('state.get', seed({ repo: worktree, sessions: [me] }))
+  const { runs, answer } = switching()
+  on('process.run', (_, e) => (runs.push(e.argv), { value: { ...answer(e.argv), stderr: '' } }))
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'vertical' })
+  for (let i = 0; i < 5; i++) await tick()
+  expect(runs.at(-1)).toEqual(['/rex/bin/rex', 'split', '-b', 'block:9', '--split=right', '-c', worktree.root])
+  await ui.press({ key: 'horizontal' })
+  for (let i = 0; i < 5; i++) await tick()
+  expect(runs.at(-1)).toEqual(['/rex/bin/rex', 'split', '-b', 'block:9', '--split=below', '-c', worktree.root])
+  await ui.unmount()
+})
+
+test('a background session does not split a focused block that is not a Claude client', async ($, on) => {
+  on('env.get', (_, e) => ({ value: { REX_BIN_DIR: '/rex/bin' }[e.name] }))
+  on('state.get', seed({ repo: worktree, sessions: [me] }))
+  const { runs, toasts, answer } = switching({ process: true })
+  on('process.run', (_, e) => (runs.push(e.argv), { value: { ...answer(e.argv), stderr: '' } }))
+  on('ui.toast', (_, e) => (toasts.push(e.text), { value: undefined }))
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'vertical' })
+  for (let i = 0; i < 5; i++) await tick()
+  expect(runs.some(argv => argv.includes('split'))).toBe(false)
+  expect(toasts).toEqual(["Couldn't split: the focused Rex block is not a Claude client."])
+  await ui.unmount()
+})
+
 for (const [why, state, fail, message] of [
   ['this session is not in the background', { sessions: [target] }, {}, /not a background session/],
   ['Rex is missing', { sessions: [me, target] }, { inspect: true }, /needs Rex/],

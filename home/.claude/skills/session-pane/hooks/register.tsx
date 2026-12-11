@@ -129,10 +129,12 @@ const claude = (configDir: string | undefined, ...args: string[]) => [
 
 export const attachCommand = (session: Session, configDir?: string) => claude(configDir, 'attach', session.id)
 
+const isRex = (program: string | undefined, rexBin?: string) => program === 'rex' || (!program && !!rexBin)
+
 export const terminal = (program: string | undefined, root: string, rexBin?: string, rexBlock?: string, configDir?: string) => {
   const rex = rexBin ? `${rexBin}/rex` : 'rex'
   const anchor = rexBlock ? ['-b', rexBlock] : []
-  if (program === 'rex')
+  if (isRex(program, rexBin))
     return {
       vertical: [rex, 'split', ...anchor, '--split=right', '-c', root],
       horizontal: [rex, 'split', ...anchor, '--split=below', '-c', root],
@@ -574,13 +576,20 @@ export const attachedClient = (output: string, sessionPid: number) => {
   return foreground?.name === 'claude' && foreground.pid && foreground.pid !== sessionPid ? foreground.pid : null
 }
 
+async function focusedRexBlock($: Api, rex: string, sessionPid: number) {
+  const run = (...argv: string[]) => $.process.run(argv, { timeoutMs: 10000 })
+  const block = parsed<{ block?: { block_id?: string } }>((await run('env', '-u', 'REX_BLOCK', rex, 'block', 'inspect', '--json')).stdout)?.block?.block_id
+  if (!block) return null
+  return { block, client: attachedClient((await run(rex, 'do', '-b', block, 'com.superlogical.terminal.process')).stdout, sessionPid) }
+}
+
 async function switchSession($: Api, target: Session, self: Session | undefined, rex: string, configDir?: string) {
   const fail = (why: string) => $.ui.toast(`Can't switch to ${target.name}: ${why}`)
   if (!self?.pid) return fail('this session is not a background session, so it cannot be backgrounded.')
   const run = (...argv: string[]) => $.process.run(argv, { timeoutMs: 10000 })
-  const block = parsed<{ block?: { block_id?: string } }>((await run('env', '-u', 'REX_BLOCK', rex, 'block', 'inspect', '--json')).stdout)?.block?.block_id
-  if (!block) return fail('switching needs Rex.')
-  const client = attachedClient((await run(rex, 'do', '-b', block, 'com.superlogical.terminal.process')).stdout, self.pid)
+  const focused = await focusedRexBlock($, rex, self.pid)
+  if (!focused) return fail('switching needs Rex.')
+  const { block, client } = focused
   if (!client) return fail('the focused Rex block is not a Claude client.')
   if ((await run('bash', '-c', DETACH, 'detach', String(client))).exitCode !== 0) return fail('this session did not detach.')
   await run(rex, 'send', '-b', block, attachCommand(target, configDir).map(quote).join(' '))
@@ -601,9 +610,13 @@ async function restoreCollapsed($: Api) {
   if (Array.isArray(saved)) await update($, collapsed, () => PANELS.filter(panel => saved.includes(panel)))
 }
 
-async function openSplit($: Api, argv: string[] | undefined, program: string | undefined) {
-  if (argv) return openTerminal($, argv)
-  await $.ui.toast(`Splits need Rex or Ghostty, not ${program || 'an unknown terminal'}.`)
+async function openSplit($: Api, argv: string[] | undefined, program: string | undefined, background?: Session) {
+  if (!argv) return void (await $.ui.toast(`Splits need Rex or Ghostty, not ${program || 'an unknown terminal'}.`))
+  if (!background) return openTerminal($, argv)
+  const [rex = 'rex', command = 'split', ...rest] = argv
+  const focused = await focusedRexBlock($, rex, background.pid ?? 0)
+  if (!focused?.client) return void (await $.ui.toast("Couldn't split: the focused Rex block is not a Claude client."))
+  await openTerminal($, [rex, command, '-b', focused.block, ...rest])
 }
 
 async function isShipWatching($: Api, root: string) {
@@ -762,8 +775,9 @@ export const register: Register = on => {
       </Box>
     )
 
-    const shell = terminal(program, current?.root ?? '', rexBin, rexBlock, configDir)
     const self = background.find(session => session.isCurrent)
+    const rexBackground = isRex(program, rexBin) ? self : undefined
+    const shell = terminal(program, current?.root ?? '', rexBin, rexBackground ? undefined : rexBlock, configDir)
     const others = background.length > 0 && (
       <Box flexDirection="column" borderStyle="round" borderColor="blue" paddingX={1}>
         <Box gap={1}>
@@ -935,8 +949,8 @@ export const register: Register = on => {
                   {current.github && <Link href={current.github} label="󰊤 Repo" />}
                 </Box>
                 <Box columnGap={2} flexWrap="wrap">
-                  <Button key="vertical" plain label="󰯌 Split V" onPress={() => void openSplit($, shell?.vertical, program)} />
-                  <Button key="horizontal" plain label="󰯋 Split H" onPress={() => void openSplit($, shell?.horizontal, program)} />
+                  <Button key="vertical" plain label="󰯌 Split V" onPress={() => void openSplit($, shell?.vertical, program, rexBackground)} />
+                  <Button key="horizontal" plain label="󰯋 Split H" onPress={() => void openSplit($, shell?.horizontal, program, rexBackground)} />
                 </Box>
               </Box>
             )}
