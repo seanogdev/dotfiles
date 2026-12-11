@@ -5,6 +5,7 @@
 - When I ask for a new session or a background session, start a separate Claude Code session with `claude --bg -n <name> '<brief>'` from the repo directory. It then appears in `claude agents`. If the work needs its own branch, tell it in the brief to work in a worktree. Use the Agent tool only when I ask for a subagent or an agent.
 - When you remove something, remove it fully. Do not leave a note that says it is gone.
 - `gh pr create`, `gh pr edit` and `gh pr comment` upload images and videos with `--attach '<file>#<alt text>'`. A `![alt text](./file.png)` reference in the body becomes the uploaded file.
+- Code mode puts a command's stderr into `.text()` and `.stdout`. When you parse, save or write back output, such as a PR body, end the command itself with `2>/dev/null`.
 - For a background task that runs more than a couple of minutes, always give the user live progress: where it is (step N of M, cases done), time elapsed, and an estimate of time left. Without it they cannot tell how long it will take. Check that it is still advancing (log growth, CPU) instead of assuming it is.
 - Write a project `AGENTS.md` with only what the repo cannot show: unwritten conventions, the reasons behind choices, gotchas. Leave out anything a config, script or linter already states or enforces.
 - When you mention a PR, issue, commit, task or Sentry issue, write its full URL as plain text. A bare number, or a markdown link whose visible text is the number, gives me nothing to click.
