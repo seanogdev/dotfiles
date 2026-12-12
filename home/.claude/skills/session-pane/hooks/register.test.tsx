@@ -301,13 +301,13 @@ test('a skill button runs its command once while it is queued', async ($, on) =>
   on('command.run', (_, e) => (commands.push(e.command), new Promise(() => {})))
   const ui = await $.ui.mount(PANE)
 
-  await ui.press({ key: 'ship' })
+  await ui.press({ key: 'sship' })
   await tick()
-  expect(commands).toEqual(['ship'])
-  expect(state.held.get('skills')?.value).toEqual({ ship: 'queued' })
-  await ui.press({ key: 'ship' })
+  expect(commands).toEqual(['sship'])
+  expect(state.held.get('skills')?.value).toEqual({ sship: 'queued' })
+  await ui.press({ key: 'sship' })
   await tick()
-  expect(commands).toEqual(['ship'])
+  expect(commands).toEqual(['sship'])
   await ui.unmount()
 })
 
@@ -320,9 +320,9 @@ test('a skill started from its button stays running while its turn runs', async 
   on('session.info', () => ({ value: { state: { status: 'busy' } } }))
   const ui = await $.ui.mount(PANE)
 
-  await ui.press({ key: 'ship' })
+  await ui.press({ key: 'sship' })
   await tick()
-  expect(state.held.get('skills')?.value).toEqual({ ship: 'running' })
+  expect(state.held.get('skills')?.value).toEqual({ sship: 'running' })
   await ui.unmount()
 })
 
@@ -336,7 +336,7 @@ test('a skill whose run ended with the session idle is settled at once', async (
   on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: '' } }))
   const ui = await $.ui.mount(PANE)
 
-  await ui.press({ key: 'ship' })
+  await ui.press({ key: 'sship' })
   await tick()
   expect(state.held.get('skills')?.value).toEqual({})
   await ui.unmount()
@@ -421,9 +421,9 @@ test('the session ends from a shell in its own process session, so stopping it d
 test('the skills shown follow the branch and the PR', () => {
   const keys = (repo: typeof worktree, state?: string) =>
     actions(repo, state ? ({ state } as never) : null).map(action => action.command)
-  expect(keys({ ...worktree, isWorktree: false, isDefault: true })).toEqual(['ssimplify', 'ship', 'git-cleanup'])
-  expect(keys(worktree, 'OPEN')).toEqual(['ssimplify', 'ship', 'address-pr', 'resolve-conflicts', 'git-cleanup'])
-  expect(keys(worktree, 'MERGED')).toEqual(['ssimplify', 'ship', 'git-cleanup'])
+  expect(keys({ ...worktree, isWorktree: false, isDefault: true })).toEqual(['ssimplify', 'sship', 'git-cleanup'])
+  expect(keys(worktree, 'OPEN')).toEqual(['ssimplify', 'sship', 'address-pr', 'resolve-conflicts', 'git-cleanup'])
+  expect(keys(worktree, 'MERGED')).toEqual(['ssimplify', 'sship', 'git-cleanup'])
 })
 
 test('the cards sit side by side as the pane widens', () => {
@@ -664,10 +664,10 @@ test('the engine diff and status become changes', () => {
 
 test('a queued or running skill shows its progress in place of its button', async ($, on) => {
   on('env.get', noEnv)
-  on('state.get', seed({ repo: worktree, skills: { ship: 'running', 'git-cleanup': 'queued' }, sessions: [self] }))
+  on('state.get', seed({ repo: worktree, skills: { sship: 'running', 'git-cleanup': 'queued' }, sessions: [self] }))
   const ui = await $.ui.mount(PANE)
 
-  expect(await ui.find({ type: 'Button', key: 'ship' })).toBeUndefined()
+  expect(await ui.find({ type: 'Button', key: 'sship' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /Shipping…/ })).toBeDefined()
   expect(await ui.find({ type: 'Button', key: 'git-cleanup' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /Removing worktree…/ })).toBeDefined()
@@ -685,9 +685,9 @@ test('running a skill marks it running', async ($, on) => {
 })
 
 test('a turn ends the skills that ran, leaving queued ones and a ship still watching', () => {
-  const runs = { ship: 'running', 'address-pr': 'running', 'git-cleanup': 'queued' } as const
+  const runs = { sship: 'running', 'address-pr': 'running', 'git-cleanup': 'queued' } as const
   expect(settle(runs, false)).toEqual({ 'git-cleanup': 'queued' })
-  expect(settle(runs, true)).toEqual({ ship: 'running', 'git-cleanup': 'queued' })
+  expect(settle(runs, true)).toEqual({ sship: 'running', 'git-cleanup': 'queued' })
 })
 
 const awaiting = {
@@ -727,11 +727,11 @@ test('a panel collapses to its header, and the choice is saved for the next sess
   on('store.set', (_, e) => (saved.push(e.value), { value: { isSet: true, version: 1 } }))
   const ui = await $.ui.mount(PANE)
 
-  expect(await ui.find({ type: 'Button', key: 'ship' })).toBeTruthy()
+  expect(await ui.find({ type: 'Button', key: 'sship' })).toBeTruthy()
   await ui.press({ key: 'fold:skills' })
   await ui.unmount()
   const folded = await $.ui.mount(PANE)
-  expect(await folded.find({ type: 'Button', key: 'ship' })).toBeUndefined()
+  expect(await folded.find({ type: 'Button', key: 'sship' })).toBeUndefined()
   expect(await folded.find({ text: /^Skills$/ })).toBeTruthy()
   expect(await folded.find({ type: 'Button', label: 'Expand skills' })).toBeTruthy()
   expect(saved.at(-1)).toEqual(['skills'])
@@ -739,7 +739,7 @@ test('a panel collapses to its header, and the choice is saved for the next sess
   await folded.press({ key: 'fold:skills' })
   await folded.unmount()
   const unfolded = await $.ui.mount(PANE)
-  expect(await unfolded.find({ type: 'Button', key: 'ship' })).toBeTruthy()
+  expect(await unfolded.find({ type: 'Button', key: 'sship' })).toBeTruthy()
   expect(saved.at(-1)).toEqual([])
 })
 

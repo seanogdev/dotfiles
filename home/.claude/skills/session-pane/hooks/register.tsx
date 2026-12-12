@@ -47,7 +47,7 @@ const IGNORED_COMMANDS = /^(claude|agent-browser|Google Chrome|Chromium|chrome-h
 const MAX_PORTS = 3
 const SKILLS = [
   { command: 'ssimplify', label: '󰃢 Simplify', busy: '󰃢 Simplifying…', isShown: () => true },
-  { command: 'ship', label: '󰑮 Ship', busy: '󰑮 Shipping…', isShown: () => true },
+  { command: 'sship', label: '󰑮 Ship', busy: '󰑮 Shipping…', isShown: () => true },
   {
     command: 'address-pr',
     label: '󰍪 Address PR',
@@ -630,14 +630,14 @@ async function isShipWatching($: Api, root: string) {
 
 export const settle = (runs: Record<string, SkillRun>, isShipWatching: boolean) =>
   Object.fromEntries(
-    Object.entries(runs).filter(([command, run]) => run === 'queued' || (command === 'ship' && isShipWatching)),
+    Object.entries(runs).filter(([command, run]) => run === 'queued' || (command === 'sship' && isShipWatching)),
   )
 
 async function settleSkills($: Api) {
   const runs = await read($, skills)
   if (!Object.values(runs).includes('running')) return
   const current = await read($, repo)
-  const isWatching = runs.ship === 'running' && current ? await isShipWatching($, current.root) : false
+  const isWatching = runs.sship === 'running' && current ? await isShipWatching($, current.root) : false
   await update($, skills, runs => settle(runs, isWatching))
 }
 
