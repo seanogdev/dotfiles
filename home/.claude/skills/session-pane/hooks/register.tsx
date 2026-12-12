@@ -47,6 +47,7 @@ const IGNORED_COMMANDS = /^(claude|agent-browser|Google Chrome|Chromium|chrome-h
 const MAX_PORTS = 3
 const SKILLS = [
   { command: 'ssimplify', label: '󰃢 Simplify', busy: '󰃢 Simplifying…', isShown: () => true },
+  { command: 'sreview', label: '󰈞 Review', busy: '󰈞 Reviewing…', isShown: () => true },
   { command: 'sship', label: '󰑮 Ship', busy: '󰑮 Shipping…', isShown: () => true },
   {
     command: 'address-pr',
@@ -987,21 +988,24 @@ export const register: Register = on => {
               <Text bold color="magenta">Skills</Text>
             </Box>
             {isOpen('skills') && (
-              <Box columnGap={2} flexWrap="wrap">
+              <Box flexDirection="column">
                 {actions(current, open)
                   .filter(action => action.command !== 'git-cleanup' || self)
                   .map(action => ({ ...action, ...(action.command === 'git-cleanup' ? endLabels(current) : {}) }))
                   .map(action =>
                   runs[action.command] ? (
-                    <Text key={action.command} dimColor>
+                    <Text key={action.command} dimColor wrap="truncate-end">
                       {action.busy}
                     </Text>
                   ) : (
                     <Button
                       key={action.command}
+                      plain
                       label={action.label}
                       onPress={() => void (action.command === 'git-cleanup' && self ? endCurrentSession($, self, current) : runSkill($, action.command))}
-                    />
+                    >
+                      <Text wrap="truncate-end">{action.label}</Text>
+                    </Button>
                   ),
                 )}
               </Box>
