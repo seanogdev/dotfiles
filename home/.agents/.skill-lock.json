@@ -222,6 +222,15 @@
       "installedAt": "2026-12-12T13:47:45Z",
       "updatedAt": "2026-12-12T13:47:45Z"
     },
+    "ssimplify": {
+      "source": "seanogdev/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/seanogdev/skills.git",
+      "skillPath": "skills/ssimplify/SKILL.md",
+      "skillFolderHash": "7ce60cc6c770cb4c8f0a7a3c7d7f566076f7ae40",
+      "installedAt": "2026-12-12T13:58:38Z",
+      "updatedAt": "2026-12-12T13:58:38Z"
+    },
     "to-markdown": {
       "source": "seanogdev/skills",
       "sourceType": "github",
