@@ -1,5 +1,6 @@
 - Write a code comment only for what the reader cannot infer from the code. Keep it short.
 - When you commit, split the work into small, logical commits.
+- In a git repo, call EnterWorktree before your first file edit, without asking, unless the session is already in a worktree.
 - In a worktree session, run each git command as its own Bash call, with no `cd`, `-C`, `$(git …)` or heredoc. A subagent's directory resets between calls, so a subagent starts each command with `cd <worktree> &&` instead.
 - When I ask for a new or background session, run `claude --bg -n <name> '<brief>'` from the repo. If the work needs its own branch, add `-w <name>` so it starts in a worktree.
 - Start a subagent with the Agent tool only when I ask for one, or when a skill or project AGENTS.md says to.
