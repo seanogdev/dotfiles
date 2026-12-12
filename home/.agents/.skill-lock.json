@@ -191,9 +191,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/seanogdev/skills.git",
       "skillPath": "skills/resolve-conflicts/SKILL.md",
-      "skillFolderHash": "3af22a954738a4e174e7f562e042fed3a4d67da6",
+      "skillFolderHash": "ee8bac708ab073215586b7af8f656d994101ccb3",
       "installedAt": "2026-10-02T16:02:59Z",
-      "updatedAt": "2026-12-12T15:01:29Z"
+      "updatedAt": "2026-12-12T15:09:31Z"
     },
     "security-audit": {
       "source": "cloudflare/security-audit-skill",
