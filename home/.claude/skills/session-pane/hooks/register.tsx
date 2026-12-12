@@ -678,8 +678,16 @@ async function put<T>(held: Promise<T>, value: T, write: (value: T) => Promise<u
   if (JSON.stringify(await held) !== JSON.stringify(value)) await write(value)
 }
 
+async function refreshSessions($: Api) {
+  const list = await readSessions($)
+  await put(read($, sessions), list, list => update($, sessions, () => list))
+}
+
+let isBehind = false
+
 async function refresh($: Api) {
-  const running = readSessions($).then(list => put(read($, sessions), list, list => update($, sessions, () => list)))
+  isBehind = false
+  const running = refreshSessions($)
   const [previous, current] = await Promise.all([read($, repo), readRepo($)])
   const putPr = (open: Pr | null) => put(read($, pr), open, open => update($, pr, () => open))
   if (previous?.root !== current?.root || previous?.branch !== current?.branch) await putPr(null)
@@ -738,9 +746,9 @@ export const register: Register = on => {
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
     if (await isPaneShown($)) await refresh($)
-    else if (await read($, ending)) {
-      const running = await readSessions($)
-      await update($, sessions, () => running)
+    else {
+      isBehind = true
+      if (await read($, ending)) await refreshSessions($)
     }
     await settleSkills($)
     const self = (await read($, sessions)).find(session => session.isCurrent)
@@ -756,6 +764,10 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Link, Text } = $.ui.resolve(e)
+    if (isBehind) {
+      isBehind = false
+      $.clock.after(1, () => void refresh($))
+    }
     const [current, listening, edited, runs, open, colour, name, program, rexBin, rexBlock, background, configDir, lists, scope, folded] = await Promise.all([
       read($, repo),
       read($, ports),

@@ -49,9 +49,11 @@ const machine = (gh: () => unknown) => (_: unknown, e: { argv: readonly string[]
   return { value: { exitCode: 0, stdout: `${out}\n`, stderr: '' } }
 }
 const quietRepo = ($on: (event: string, hook: (...args: never[]) => unknown) => void) => {
+  const seen = { diffs: 0 }
   $on('session.info', () => ({ value: { transcriptPath: '/t/s.jsonl' } }))
-  $on('vcs.diff', () => ({ base: 'HEAD', files: [{ path: 'a.ts', renamedFrom: null, added: 1, removed: 0, isBinary: false, isUntracked: false }] }))
+  $on('vcs.diff', () => (seen.diffs++, { base: 'HEAD', files: [{ path: 'a.ts', renamedFrom: null, added: 1, removed: 0, isBinary: false, isUntracked: false }] }))
   $on('vcs.status', () => ({ changes: [{ path: 'a.ts', state: 'modified' }], unpublished: 0 }))
+  return seen
 }
 
 test('the pane holds the repo links and dev servers', async ($, on) => {
@@ -1091,11 +1093,12 @@ test('a refresh that finds nothing new writes nothing, so the pane does not redr
   on('state.get', held.get)
   on('state.set', (_, e) => (writes.push(e.key), held.set(_, e)))
   on('process.run', machine(() => ({ value: { exitCode: 1, stdout: '', stderr: '' } })))
-  quietRepo(on as never)
+  const seen = quietRepo(on as never)
   opening(on as never)
 
   await $.command.run({ command: 'session-pane', args: '' })
   await settled()
+  expect(seen.diffs).toBe(1)
   expect(writes).toEqual([])
 })
 
@@ -1113,4 +1116,42 @@ test('the uncommitted changes land without waiting for GitHub', async ($, on) =>
   expect(held.held.get('changes')?.value).toEqual([{ path: 'a.ts', status: 'M', added: 1, removed: 0 }])
   answerGitHub()
   await settled()
+})
+
+test('a new branch clears the last branch\'s PR before GitHub answers', async ($, on) => {
+  const held = store({ repo: { ...worktree, branch: 'old' }, pr: { shape: 'pr-2', value: { number: 7, title: 'Old', url: 'u', state: 'OPEN' } } })
+  on('state.get', held.get)
+  on('state.set', held.set)
+  let answerGitHub = () => {}
+  on('process.run', machine(() => new Promise(resolve => (answerGitHub = () => resolve({ value: { exitCode: 1, stdout: '', stderr: '' } })))))
+  quietRepo(on as never)
+  opening(on as never)
+
+  await $.command.run({ command: 'session-pane', args: '' })
+  await settled()
+  expect(held.held.get('repo')?.value).toMatchObject({ branch: 'x' })
+  expect(held.held.get('pr')?.value).toEqual({ shape: 'pr-2', value: null })
+  answerGitHub()
+  await settled()
+})
+
+test('a turn while the pane is hidden refreshes it once it is drawn', async ($, on) => {
+  const held = store({ repo: worktree })
+  on('state.get', held.get)
+  on('state.set', held.set)
+  on('process.run', machine(() => ({ value: { exitCode: 1, stdout: '', stderr: '' } })))
+  const seen = quietRepo(on as never)
+  opening(on as never)
+  on('turn.complete', () => ({ text: '' }))
+  on('clock.after', () => ({ value: undefined }))
+
+  await $.turn.complete({ answer: '', durationMs: 0, isAborted: false, turnId: 't', reason: 'answer' })
+  await settled()
+  expect(seen.diffs).toBe(0)
+
+  const ui = await $.ui.mount(PANE)
+  await settled()
+  expect(seen.diffs).toBe(1)
+  expect(held.held.get('changes')?.value).toEqual([{ path: 'a.ts', status: 'M', added: 1, removed: 0 }])
+  await ui.unmount()
 })
