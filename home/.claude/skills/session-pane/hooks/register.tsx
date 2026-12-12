@@ -51,12 +51,7 @@ const SKILLS = [
   { command: 'sqa', label: '󰙨 QA', busy: '󰙨 Testing…', isShown: () => true },
   { command: 'sperf', label: '󱐋 Improve performance', busy: '󱐋 Improving performance…', isShown: () => true },
   { command: 'sship', label: '󰑮 Ship', busy: '󰑮 Shipping…', isShown: () => true },
-  {
-    command: 'sfix',
-    label: '󰍪 Address PR',
-    busy: '󰍪 Addressing PR…',
-    isShown: (_: Repo, open: Pr | null) => open?.state === 'OPEN' || open?.state === 'DRAFT',
-  },
+  { command: 'sfix', label: '󰍪 Address feedback', busy: '󰍪 Addressing feedback…', isShown: () => true },
   {
     command: 'smerge',
     label: '⇄ Resolve conflicts',

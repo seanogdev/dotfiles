@@ -445,9 +445,9 @@ test('the session ends from a shell in its own process session, so stopping it d
 test('the skills shown follow the branch and the PR', () => {
   const keys = (repo: typeof worktree, state?: string) =>
     actions(repo, state ? ({ state } as never) : null).map(action => action.command)
-  expect(keys({ ...worktree, isWorktree: false, isDefault: true })).toEqual(['ssimplify', 'sreview', 'sqa', 'sperf', 'sship', 'stidy'])
+  expect(keys({ ...worktree, isWorktree: false, isDefault: true })).toEqual(['ssimplify', 'sreview', 'sqa', 'sperf', 'sship', 'sfix', 'stidy'])
   expect(keys(worktree, 'OPEN')).toEqual(['ssimplify', 'sreview', 'sqa', 'sperf', 'sship', 'sfix', 'smerge', 'stidy'])
-  expect(keys(worktree, 'MERGED')).toEqual(['ssimplify', 'sreview', 'sqa', 'sperf', 'sship', 'stidy'])
+  expect(keys(worktree, 'MERGED')).toEqual(['ssimplify', 'sreview', 'sqa', 'sperf', 'sship', 'sfix', 'stidy'])
 })
 
 test('the cards sit side by side as the pane widens', () => {
