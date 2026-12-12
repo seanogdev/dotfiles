@@ -466,9 +466,15 @@ async function summarise($: Api, review: Review, details: Details) {
     maxTokens: 200,
     timeoutMs: 60000,
   })
-  return reply.isAnswered ? bullets(reply.text, !!mine) || null : null
+  const outcome = reply.isAnswered ? 'answered' : reply.reason
+  const summary = reply.isAnswered ? bullets(reply.text, !!mine) : ''
+  // An API error or abort bills nothing, so only those are worth asking again before the PR changes.
+  if (!summary && !RETRIED.has(outcome)) unusable.add(summaryKey(review))
+  return summary || null
 }
 
+const RETRIED = new Set(['api-error', 'aborted'])
+const unusable = new Set<string>()
 const loadingScopes = new Set<ReviewScope>()
 
 const readSummaries = async ($: Api) => ((await $.store.get(SUMMARIES_KEY)) ?? {}) as Record<string, string>
@@ -496,7 +502,7 @@ async function refreshReviews($: Api, scope?: ReviewScope) {
     await update($, reviews, lists => ({ ...lists, [loading]: found }))
     const lists = await read($, reviews)
     const current = new Set([...(lists.me ?? []), ...(lists.teams ?? [])].map(summaryKey))
-    const pending = found.filter(review => !review.summary)
+    const pending = found.filter(review => !review.summary && !unusable.has(summaryKey(review)))
     const details = await readDetails($, pending)
     await inBatches(
       pending.map((review, i) => ({ review, details: details[i] })),

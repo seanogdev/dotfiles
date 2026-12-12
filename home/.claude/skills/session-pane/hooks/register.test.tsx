@@ -976,6 +976,37 @@ test('a summary another session stored is reused without asking Haiku', async ($
   expect(listed(held).me?.[0]?.summary).toBe('• From another session')
 })
 
+test('a reply with nothing to show is not asked again until the PR changes, but an API error is', async ($, on) => {
+  const pr = (number: number, title: string) =>
+    ({ number, title, url: `https://github.com/o/api/pull/${number}`, repository: { nameWithOwner: 'o/api' }, author: { login: 'sam' }, updatedAt: awaiting.updatedAt, isDraft: false, viewerSubscription: 'SUBSCRIBED' })
+  const { p0 } = JSON.parse(details()).data
+  const held = store({ repo: worktree, reviews: lists([]) })
+  const asked: string[] = []
+  on('env.get', noEnv)
+  on('state.get', held.get)
+  on('state.set', held.set)
+  sharedStore(on)
+  on('process.run', (_, e) => {
+    const stdout = isSearch(e.argv) ? searched([pr(91, 'Empty reply'), pr(92, 'Overloaded')]) : e.argv[2] === 'graphql' ? JSON.stringify({ data: { p0, p1: p0 } }) : '+retry()'
+    return { value: { exitCode: 0, stdout, stderr: '' } }
+  })
+  const usage = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
+  on('model.complete', (_, e) => {
+    const title = e.prompt.startsWith('Title: Empty reply') ? 'Empty reply' : 'Overloaded'
+    asked.push(title)
+    return { value: title === 'Empty reply' ? { isAnswered: false, reason: 'empty-reply', usage } : { isAnswered: false, reason: 'api-error', status: 529, error: 'overloaded', usage } }
+  })
+  const ui = await $.ui.mount(PANE)
+
+  await ui.press({ key: 'refresh-reviews' })
+  for (let i = 0; i < 10; i++) await tick()
+  await ui.press({ key: 'refresh-reviews' })
+  for (let i = 0; i < 10; i++) await tick()
+
+  expect(asked.filter(title => title === 'Empty reply')).toHaveLength(1)
+  expect(asked.filter(title => title === 'Overloaded')).toHaveLength(2)
+})
+
 const teamSearch = searched([
   { number: 7, title: 'Rename the billing flag', url: 'https://github.com/o/api/pull/7', repository: { nameWithOwner: 'o/api' }, author: { login: 'kim' }, updatedAt: awaiting.updatedAt, isDraft: false, viewerSubscription: 'SUBSCRIBED' },
 ])
