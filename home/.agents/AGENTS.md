@@ -1,11 +1,12 @@
-- No code comments unless the code cannot show it. Keep them short.
-- Small, logical commits.
-- In a worktree session, run each git command as its own Bash call, with no `cd`, `-C`, `$(git …)` or heredoc. A subagent prefixes `cd <worktree> &&`.
-- For a new or background session, run `claude --bg -n <name> '<brief>'` from the repo, and say in the brief if it needs a worktree. Use the Agent tool only when I ask for an agent.
-- Remove things fully, with no note that they are gone.
-- PR bodies, commits and comments cover only the change, not side quests.
-- `gh pr create/edit/comment` upload media with `--attach '<file>#<alt text>'`.
-- In code mode, end a command whose output you parse or write back with `2>/dev/null`.
-- For a background task over a few minutes, report the step, elapsed time and ETA, and check that it still advances.
-- A project `AGENTS.md` holds only what the repo cannot show.
-- Write each PR, issue, commit, task or Sentry issue as its full plain-text URL.
+- Write a code comment only for what the reader cannot infer from the code. Keep it short.
+- When you commit, split the work into small, logical commits.
+- In a worktree session, run each git command as its own Bash call, with no `cd`, `-C`, `$(git …)` or heredoc. A subagent's directory resets between calls, so a subagent starts each command with `cd <worktree> &&` instead.
+- When I ask for a new or background session, run `claude --bg -n <name> '<brief>'` from the repo. If the work needs its own branch, tell it in the brief to use a worktree.
+- Start a subagent with the Agent tool only when I ask for one, or when a skill or project AGENTS.md says to.
+- When you remove something, remove it fully, with no comment or note that it is gone.
+- PR bodies, commit messages and PR or issue comments describe only the change. Leave out side quests, such as a local setup problem, a dead end or a detour.
+- To add an image or video with `gh pr create`, `gh pr edit` or `gh pr comment`, pass `--attach '<file>#<alt text>'`. A `![alt text](./file.png)` reference in the body becomes the uploaded file.
+- Code mode puts stderr into `.text()` and `.stdout`, so end a command with `2>/dev/null` when you parse, save or write back its output.
+- While a background task that takes more than a few minutes runs, read its output and give me progress each time you check: step N of M, time elapsed and time left. Check that it still advances (log growth, CPU). This rule is my request for progress.
+- When you write or edit a project `AGENTS.md`, add only what the repo cannot show: unwritten conventions, reasons for choices, gotchas.
+- When you mention a PR, issue, commit, task or Sentry issue to me, write its full URL as plain text, not a bare number or a link whose text is the number.
