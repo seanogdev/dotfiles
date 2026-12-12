@@ -18,6 +18,7 @@
 .claude/**/*.local.json
 .claude/worktrees
 CLAUDE.local.md
+AGENTS.local.md
 
 # Directories potentially created on remote AFP share
 .AppleDB
