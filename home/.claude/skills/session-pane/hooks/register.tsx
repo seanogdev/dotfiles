@@ -49,21 +49,21 @@ const SKILLS = [
   { command: 'ssimplify', label: '󰃢 Simplify', busy: '󰃢 Simplifying…', isShown: () => true },
   { command: 'sreview', label: '󰈞 Review', busy: '󰈞 Reviewing…', isShown: () => true },
   { command: 'sqa', label: '󰙨 QA', busy: '󰙨 Testing…', isShown: () => true },
-  { command: 'improve-performance', label: '󱐋 Improve performance', busy: '󱐋 Improving performance…', isShown: () => true },
+  { command: 'sperf', label: '󱐋 Improve performance', busy: '󱐋 Improving performance…', isShown: () => true },
   { command: 'sship', label: '󰑮 Ship', busy: '󰑮 Shipping…', isShown: () => true },
   {
-    command: 'address-pr',
+    command: 'sfix',
     label: '󰍪 Address PR',
     busy: '󰍪 Addressing PR…',
     isShown: (_: Repo, open: Pr | null) => open?.state === 'OPEN' || open?.state === 'DRAFT',
   },
   {
-    command: 'resolve-conflicts',
+    command: 'smerge',
     label: '⇄ Resolve conflicts',
     busy: '⇄ Resolving conflicts…',
     isShown: (_: Repo, open: Pr | null) => !!open && open.state !== 'MERGED' && open.state !== 'CLOSED',
   },
-  { command: 'git-cleanup', label: '󰗼 End session', busy: '󰗼 Ending session…', isShown: () => true },
+  { command: 'stidy', label: '󰗼 End session', busy: '󰗼 Ending session…', isShown: () => true },
 ] as const
 const DIFFTOOL_MS = 600_000
 const END_LOG = '/tmp/session-pane-end.log'
@@ -672,7 +672,7 @@ async function endLater($: Api, self: Session) {
 async function endCurrentSession($: Api, self: Session, current: Repo) {
   if (!hasBranchToClean(current)) return endLater($, self)
   await update($, ending, () => true)
-  if (!(await runSkill($, 'git-cleanup'))) await update($, ending, () => false)
+  if (!(await runSkill($, 'stidy'))) await update($, ending, () => false)
 }
 
 async function put<T>(held: Promise<T>, value: T, write: (value: T) => Promise<unknown>) {
@@ -1014,8 +1014,8 @@ export const register: Register = on => {
             {isOpen('skills') && (
               <Box flexDirection="column">
                 {actions(current, open)
-                  .filter(action => action.command !== 'git-cleanup' || self)
-                  .map(action => ({ ...action, ...(action.command === 'git-cleanup' ? endLabels(current) : {}) }))
+                  .filter(action => action.command !== 'stidy' || self)
+                  .map(action => ({ ...action, ...(action.command === 'stidy' ? endLabels(current) : {}) }))
                   .map(action =>
                   runs[action.command] ? (
                     <Text key={action.command} dimColor wrap="truncate-end">
@@ -1026,7 +1026,7 @@ export const register: Register = on => {
                       key={action.command}
                       plain
                       label={action.label}
-                      onPress={() => void (action.command === 'git-cleanup' && self ? endCurrentSession($, self, current) : runSkill($, action.command))}
+                      onPress={() => void (action.command === 'stidy' && self ? endCurrentSession($, self, current) : runSkill($, action.command))}
                     >
                       <Text wrap="truncate-end">{action.label}</Text>
                     </Button>
