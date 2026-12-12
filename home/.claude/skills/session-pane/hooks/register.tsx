@@ -46,6 +46,7 @@ const MERGES: Record<string, { text: string; colour: string }> = {
 const IGNORED_COMMANDS = /^(claude|agent-browser|Google Chrome|Chromium|chrome-headless-shell)/i
 const MAX_PORTS = 3
 const SKILLS = [
+  { command: 'ssimplify', label: '󰃢 Simplify', busy: '󰃢 Simplifying…', isShown: () => true },
   { command: 'ship', label: '󰑮 Ship', busy: '󰑮 Shipping…', isShown: () => true },
   {
     command: 'address-pr',
