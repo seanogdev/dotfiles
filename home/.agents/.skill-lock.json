@@ -1,15 +1,6 @@
 {
   "version": 3,
   "skills": {
-    "address-pr": {
-      "source": "seanogdev/skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/seanogdev/skills.git",
-      "skillPath": "skills/address-pr/SKILL.md",
-      "skillFolderHash": "0936fdb74901e00b4bf06fa47ebba50a0415ba45",
-      "installedAt": "2026-10-05T15:50:46Z",
-      "updatedAt": "2026-12-12T15:28:46Z"
-    },
     "agent-browser": {
       "source": "vercel-labs/agent-browser",
       "sourceType": "github",
@@ -138,24 +129,6 @@
       "updatedAt": "2026-12-07T10:45:00Z",
       "pinnedRef": "main"
     },
-    "git-cleanup": {
-      "source": "seanogdev/skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/seanogdev/skills.git",
-      "skillPath": "skills/git-cleanup/SKILL.md",
-      "skillFolderHash": "c8028a9ea584de7efbcebc00a3797f3c68f543eb",
-      "installedAt": "2026-11-25T17:25:24Z",
-      "updatedAt": "2026-12-12T15:26:08Z"
-    },
-    "improve-performance": {
-      "source": "seanogdev/skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/seanogdev/skills.git",
-      "skillPath": "skills/improve-performance/SKILL.md",
-      "skillFolderHash": "c9cd1d13b7487a98d700790f7189eae65b2c1deb",
-      "installedAt": "2026-12-07T10:43:57Z",
-      "updatedAt": "2026-12-07T11:17:02Z"
-    },
     "productivity/handoff": {
       "source": "mattpocock/skills",
       "sourceType": "github",
@@ -176,14 +149,14 @@
       "updatedAt": "2026-12-07T10:45:19Z",
       "pinnedRef": "main"
     },
-    "resolve-conflicts": {
+    "scopy": {
       "source": "seanogdev/skills",
       "sourceType": "github",
       "sourceUrl": "https://github.com/seanogdev/skills.git",
-      "skillPath": "skills/resolve-conflicts/SKILL.md",
-      "skillFolderHash": "ab9309a3596587652be80026909f62e3539863ab",
-      "installedAt": "2026-10-02T16:02:59Z",
-      "updatedAt": "2026-12-12T15:44:20Z"
+      "skillPath": "skills/scopy/SKILL.md",
+      "skillFolderHash": "7a059d936cff2fa3e6409a9e099968afdbe67c6e",
+      "installedAt": "2026-12-12T17:20:01Z",
+      "updatedAt": "2026-12-12T17:20:01Z"
     },
     "security-audit": {
       "source": "cloudflare/security-audit-skill",
@@ -193,6 +166,33 @@
       "skillFolderHash": "c6fdebdf88c1098f17d5c1943f3c548547b20d56",
       "installedAt": "2026-12-10T16:31:54Z",
       "updatedAt": "2026-12-10T16:31:54Z"
+    },
+    "sfix": {
+      "source": "seanogdev/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/seanogdev/skills.git",
+      "skillPath": "skills/sfix/SKILL.md",
+      "skillFolderHash": "1d26daeff4488aa65585322cd2f77fe4ef3df1df",
+      "installedAt": "2026-12-12T17:19:38Z",
+      "updatedAt": "2026-12-12T17:19:38Z"
+    },
+    "smerge": {
+      "source": "seanogdev/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/seanogdev/skills.git",
+      "skillPath": "skills/smerge/SKILL.md",
+      "skillFolderHash": "b76b69600e7678b1914c75ed7edb4393977a428b",
+      "installedAt": "2026-12-12T17:19:47Z",
+      "updatedAt": "2026-12-12T17:19:47Z"
+    },
+    "sperf": {
+      "source": "seanogdev/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/seanogdev/skills.git",
+      "skillPath": "skills/sperf/SKILL.md",
+      "skillFolderHash": "fbd727e0e0c8208a25eaf8f0a4d1b681a106dd19",
+      "installedAt": "2026-12-12T17:19:52Z",
+      "updatedAt": "2026-12-12T17:19:52Z"
     },
     "splan": {
       "source": "seanogdev/skills",
@@ -239,23 +239,23 @@
       "installedAt": "2026-12-12T13:58:38Z",
       "updatedAt": "2026-12-12T14:53:42Z"
     },
-    "to-markdown": {
+    "stidy": {
       "source": "seanogdev/skills",
       "sourceType": "github",
       "sourceUrl": "https://github.com/seanogdev/skills.git",
-      "skillPath": "skills/to-markdown/SKILL.md",
-      "skillFolderHash": "31364f7d9c5721bda4f04b4d15ae975124d9ae2e",
-      "installedAt": "2026-10-02T16:06:52Z",
-      "updatedAt": "2026-12-07T10:45:31Z"
+      "skillPath": "skills/stidy/SKILL.md",
+      "skillFolderHash": "f0c46a93ece2b99c8bbf318689a64f857ce99b42",
+      "installedAt": "2026-12-12T17:19:57Z",
+      "updatedAt": "2026-12-12T17:19:57Z"
     },
-    "update-address-pr": {
+    "update-sfix": {
       "source": "seanogdev/skills",
       "sourceType": "github",
       "sourceUrl": "https://github.com/seanogdev/skills.git",
-      "skillPath": ".claude/skills/update-address-pr/SKILL.md",
-      "skillFolderHash": "b4756dd698b4f6f586f296ccc7163af758ed0b41",
-      "installedAt": "2026-11-23T19:17:19Z",
-      "updatedAt": "2026-12-07T10:45:44Z"
+      "skillPath": ".claude/skills/update-sfix/SKILL.md",
+      "skillFolderHash": "c7d53d416eabd059db845a39a543f059d9778469",
+      "installedAt": "2026-12-12T17:20:07Z",
+      "updatedAt": "2026-12-12T17:20:07Z"
     }
   }
 }
