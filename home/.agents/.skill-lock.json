@@ -6,9 +6,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/seanogdev/skills.git",
       "skillPath": "skills/address-pr/SKILL.md",
-      "skillFolderHash": "48c0d2a0aada0c2ee61e9cdf78f73253441a44c2",
+      "skillFolderHash": "0a2f41c2f35ce432e0c6c72dbfdc1f4b01a29947",
       "installedAt": "2026-10-05T15:50:46Z",
-      "updatedAt": "2026-12-12T15:01:24Z"
+      "updatedAt": "2026-12-12T15:09:28Z"
     },
     "agent-browser": {
       "source": "vercel-labs/agent-browser",
