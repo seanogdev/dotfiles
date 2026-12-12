@@ -153,9 +153,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/seanogdev/skills.git",
       "skillPath": "skills/git-cleanup/SKILL.md",
-      "skillFolderHash": "7b9387110078b3e4c118b3608e2abb3bb34fb44d",
+      "skillFolderHash": "e2a0f524f1678e5950ebf0c54243ce0e653977b1",
       "installedAt": "2026-11-25T17:25:24Z",
-      "updatedAt": "2026-12-12T15:01:25Z"
+      "updatedAt": "2026-12-12T15:09:30Z"
     },
     "improve-performance": {
       "source": "seanogdev/skills",
