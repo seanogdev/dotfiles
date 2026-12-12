@@ -467,6 +467,7 @@ async function summarise($: Api, review: Review, details: Details) {
     timeoutMs: 60000,
   })
   const outcome = reply.isAnswered ? 'answered' : reply.reason
+  $.ui.log(`review summary ${outcome}: ${reply.usage.input_tokens} in, ${reply.usage.output_tokens} out, ${review.url}`, { to: 'debug' })
   const summary = reply.isAnswered ? bullets(reply.text, !!mine) : ''
   // An API error or abort bills nothing, so only those are worth asking again before the PR changes.
   if (!summary && !RETRIED.has(outcome)) unusable.add(summaryKey(review))
