@@ -2,6 +2,7 @@
 - Break work into small, logical commits rather than one large batch.
 - `fish` is the default shell. Use `bash` for scripts and commands that need it.
 - In a worktree session, run each git command as its own Bash call from the current directory, with no `cd`, `-C`, `$(git …)` or heredoc around it. A subagent's directory resets between calls, so a subagent starts each command with `cd <worktree> &&` instead.
+- When I ask you to check out, open or work on a branch or PR in a worktree, switch the session into it with `EnterWorktree` (`path` for one that exists). Do not only inspect it from the current directory.
 - When I ask for a new session or a background session, start a separate Claude Code session with `claude --bg -n <name> '<brief>'` from the repo directory. It then appears in `claude agents`. If the work needs its own branch, tell it in the brief to work in a worktree. Use the Agent tool only when I ask for a subagent or an agent.
 - When you remove something, remove it fully. Do not leave a note that says it is gone.
 - `gh pr create`, `gh pr edit` and `gh pr comment` upload images and videos with `--attach '<file>#<alt text>'`. A `![alt text](./file.png)` reference in the body becomes the uploaded file.
