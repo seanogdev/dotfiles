@@ -19,15 +19,6 @@
       "installedAt": "2026-04-29T17:22:22Z",
       "updatedAt": "2026-12-07T10:44:11Z"
     },
-    "approve-prs": {
-      "source": "seanogdev/skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/seanogdev/skills.git",
-      "skillPath": "skills/approve-prs/SKILL.md",
-      "skillFolderHash": "7ffde6933648bb4d4a21bb902993b5ea3377f014",
-      "installedAt": "2026-11-02T11:27:12Z",
-      "updatedAt": "2026-12-07T10:44:16Z"
-    },
     "arena": {
       "source": "cursor/plugins",
       "sourceType": "github",
@@ -175,26 +166,6 @@
       "installedAt": "2026-12-07T10:43:57Z",
       "updatedAt": "2026-12-07T11:17:02Z"
     },
-    "productivity/grill-me": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/mattpocock/skills.git",
-      "skillPath": "skills/productivity/grill-me/SKILL.md",
-      "skillFolderHash": "3df14e2d3a89459bf300614be9247e3ce74798f8",
-      "installedAt": "2026-04-29T22:06:26Z",
-      "updatedAt": "2026-12-07T10:45:10Z",
-      "pinnedRef": "main"
-    },
-    "productivity/grilling": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/mattpocock/skills.git",
-      "skillPath": "skills/productivity/grilling/SKILL.md",
-      "skillFolderHash": "cc8ff87b358cf0330007c7538574bc274154869a",
-      "installedAt": "2026-07-11T00:47:01Z",
-      "updatedAt": "2026-12-07T10:45:13Z",
-      "pinnedRef": "main"
-    },
     "productivity/handoff": {
       "source": "mattpocock/skills",
       "sourceType": "github",
@@ -242,6 +213,15 @@
       "installedAt": "2026-12-03T11:12:03Z",
       "updatedAt": "2026-12-11T16:04:14Z"
     },
+    "splan": {
+      "source": "seanogdev/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/seanogdev/skills.git",
+      "skillPath": "skills/splan/SKILL.md",
+      "skillFolderHash": "7f8269a8f8cdfd4c4fe9898b8360267f6fa004ad",
+      "installedAt": "2026-12-12T13:47:45Z",
+      "updatedAt": "2026-12-12T13:47:45Z"
+    },
     "to-markdown": {
       "source": "seanogdev/skills",
       "sourceType": "github",
@@ -250,24 +230,6 @@
       "skillFolderHash": "31364f7d9c5721bda4f04b4d15ae975124d9ae2e",
       "installedAt": "2026-10-02T16:06:52Z",
       "updatedAt": "2026-12-07T10:45:31Z"
-    },
-    "ui-deslop": {
-      "source": "seanogdev/skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/seanogdev/skills.git",
-      "skillPath": "skills/ui-deslop/SKILL.md",
-      "skillFolderHash": "0b8c066d588c093eb56aa77abefd4f6c2e77bcd2",
-      "installedAt": "2026-12-06T14:51:17Z",
-      "updatedAt": "2026-12-07T10:45:35Z"
-    },
-    "ultra-implement": {
-      "source": "seanogdev/skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/seanogdev/skills.git",
-      "skillPath": "skills/ultra-implement/SKILL.md",
-      "skillFolderHash": "350da38e0e9a05c2bc5501024a42ea5a6f2ebe5d",
-      "installedAt": "2026-10-19T09:52:10Z",
-      "updatedAt": "2026-12-07T10:45:40Z"
     },
     "update-address-pr": {
       "source": "seanogdev/skills",
