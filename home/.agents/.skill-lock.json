@@ -6,9 +6,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/seanogdev/skills.git",
       "skillPath": "skills/address-pr/SKILL.md",
-      "skillFolderHash": "cd71472d7fe526dcd655c266e768049e00b43e34",
+      "skillFolderHash": "48c0d2a0aada0c2ee61e9cdf78f73253441a44c2",
       "installedAt": "2026-10-05T15:50:46Z",
-      "updatedAt": "2026-12-07T10:44:08Z"
+      "updatedAt": "2026-12-12T15:01:24Z"
     },
     "agent-browser": {
       "source": "vercel-labs/agent-browser",
@@ -153,9 +153,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/seanogdev/skills.git",
       "skillPath": "skills/git-cleanup/SKILL.md",
-      "skillFolderHash": "6e9dad876dfab7b9f83eace67b245a0434d9b00b",
+      "skillFolderHash": "7b9387110078b3e4c118b3608e2abb3bb34fb44d",
       "installedAt": "2026-11-25T17:25:24Z",
-      "updatedAt": "2026-12-07T10:45:03Z"
+      "updatedAt": "2026-12-12T15:01:25Z"
     },
     "improve-performance": {
       "source": "seanogdev/skills",
@@ -191,9 +191,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/seanogdev/skills.git",
       "skillPath": "skills/resolve-conflicts/SKILL.md",
-      "skillFolderHash": "9876d078aab1bb0e945f1ca9793e2b4d872dcffa",
+      "skillFolderHash": "3af22a954738a4e174e7f562e042fed3a4d67da6",
       "installedAt": "2026-10-02T16:02:59Z",
-      "updatedAt": "2026-12-07T10:45:24Z"
+      "updatedAt": "2026-12-12T15:01:29Z"
     },
     "security-audit": {
       "source": "cloudflare/security-audit-skill",
@@ -218,18 +218,18 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/seanogdev/skills.git",
       "skillPath": "skills/sreview/SKILL.md",
-      "skillFolderHash": "8a23a6a923b6f35e88f49b0d7a3a3a46bfab944a",
+      "skillFolderHash": "53443bed75bd1632606cc04127f028d2bace1a27",
       "installedAt": "2026-12-12T14:57:44Z",
-      "updatedAt": "2026-12-12T14:57:44Z"
+      "updatedAt": "2026-12-12T15:01:37Z"
     },
     "sship": {
       "source": "seanogdev/skills",
       "sourceType": "github",
       "sourceUrl": "https://github.com/seanogdev/skills.git",
       "skillPath": "skills/sship/SKILL.md",
-      "skillFolderHash": "5f6d54119e126308bdd16eaa231b17f11afd9e51",
+      "skillFolderHash": "da60cb4ba976cfe6811a3abba1916f90a9539fe4",
       "installedAt": "2026-12-12T14:07:15Z",
-      "updatedAt": "2026-12-12T14:07:15Z"
+      "updatedAt": "2026-12-12T15:01:38Z"
     },
     "ssimplify": {
       "source": "seanogdev/skills",
