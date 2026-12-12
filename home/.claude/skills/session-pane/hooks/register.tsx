@@ -674,19 +674,24 @@ async function endCurrentSession($: Api, self: Session, current: Repo) {
   if (!(await runSkill($, 'git-cleanup'))) await update($, ending, () => false)
 }
 
+async function put<T>(held: Promise<T>, value: T, write: (value: T) => Promise<unknown>) {
+  if (JSON.stringify(await held) !== JSON.stringify(value)) await write(value)
+}
+
 async function refresh($: Api) {
-  const current = await readRepo($)
-  const [[found, edited, open], running] = await Promise.all([
-    current
-      ? Promise.all([readPorts($, current.root), readChanges($, current.root), readPr($, current)])
-      : Promise.resolve([[], [], null] as const),
-    readSessions($),
+  const running = readSessions($).then(list => put(read($, sessions), list, list => update($, sessions, () => list)))
+  const [previous, current] = await Promise.all([read($, repo), readRepo($)])
+  const putPr = (open: Pr | null) => put(read($, pr), open, open => update($, pr, () => open))
+  if (previous?.root !== current?.root || previous?.branch !== current?.branch) await putPr(null)
+  await put(Promise.resolve(previous), current, current => update($, repo, () => current))
+  const putPorts = (found: number[]) => put(read($, ports), found, found => update($, ports, () => found))
+  const putChanges = (edited: Change[]) => put(read($, changes), edited, edited => update($, changes, () => edited))
+  await Promise.all([
+    running,
+    current ? readPorts($, current.root).then(putPorts) : putPorts([]),
+    current ? readChanges($, current.root).then(putChanges) : putChanges([]),
+    current ? readPr($, current).then(putPr) : null,
   ])
-  await update($, repo, () => current)
-  await update($, ports, () => found)
-  await update($, changes, () => edited)
-  await update($, pr, () => open)
-  await update($, sessions, () => running)
 }
 
 async function isPaneShown($: Api) {
@@ -726,12 +731,17 @@ export const register: Register = on => {
       return { text: 'Session pane closed.' }
     }
     await openPane($)
+    void refresh($)
     return { text: 'Session pane opened.' }
   })
 
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
-    await refresh($)
+    if (await isPaneShown($)) await refresh($)
+    else if (await read($, ending)) {
+      const running = await readSessions($)
+      await update($, sessions, () => running)
+    }
     await settleSkills($)
     const self = (await read($, sessions)).find(session => session.isCurrent)
     if (self && (await read($, ending))) await endLater($, self)

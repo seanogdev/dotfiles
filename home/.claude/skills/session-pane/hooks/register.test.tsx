@@ -28,9 +28,31 @@ const store = (values: Record<string, unknown>) => {
 }
 const self = { id: 'aaaa1111', name: 'me', cwd: worktree.root, state: 'working', isCurrent: true }
 const tick = () => new Promise(resolve => setTimeout(resolve, 0))
+const settled = async () => {
+  for (let i = 0; i < 20; i++) await tick()
+}
 const seed = (values: Record<string, unknown>) => (_: unknown, e: { key: string }) => ({
   value: { value: { ...DEFAULTS, ...values }[e.key], version: 1 },
 })
+
+const GIT_OUTPUT: Record<string, string> = {
+  '--show-toplevel': worktree.root,
+  '--absolute-git-dir': `/r/.git/worktrees/x`,
+  '--git-common-dir': '/r/.git',
+  '--show-current': 'x',
+  'get-url': 'git@github.com:o/r.git',
+  'symbolic-ref': 'origin/main',
+}
+const machine = (gh: () => unknown) => (_: unknown, e: { argv: readonly string[] }) => {
+  if (e.argv[0] === 'gh') return gh()
+  const out = e.argv[0] === 'git' ? Object.entries(GIT_OUTPUT).find(([arg]) => e.argv.includes(arg))?.[1] ?? '' : e.argv[0] === 'claude' ? '[]' : ''
+  return { value: { exitCode: 0, stdout: `${out}\n`, stderr: '' } }
+}
+const quietRepo = ($on: (event: string, hook: (...args: never[]) => unknown) => void) => {
+  $on('session.info', () => ({ value: { transcriptPath: '/t/s.jsonl' } }))
+  $on('vcs.diff', () => ({ base: 'HEAD', files: [{ path: 'a.ts', renamedFrom: null, added: 1, removed: 0, isBinary: false, isUntracked: false }] }))
+  $on('vcs.status', () => ({ changes: [{ path: 'a.ts', state: 'modified' }], unpublished: 0 }))
+}
 
 test('the pane holds the repo links and dev servers', async ($, on) => {
   on('env.get', noEnv)
@@ -552,6 +574,8 @@ test('a PR stored before the status fields is declined', async ($, on) => {
 })
 
 test('/session-pane hides a shown pane and shows a hidden one', async ($, on) => {
+  on('process.run', machine(() => ({ value: { exitCode: 1, stdout: '', stderr: '' } })))
+  quietRepo(on as never)
   let isShown = true
   const closed: string[] = []
   on('ui.panes', () => ({ value: isShown ? [{ id: 'session', isShown: true }] : [] }))
@@ -565,9 +589,12 @@ test('/session-pane hides a shown pane and shows a hidden one', async ($, on) =>
   expect(await $.command.run({ command: 'session-pane', args: '' })).toMatchObject({ text: 'Session pane opened.' })
   expect(closed).toEqual(['session'])
   expect(opened).toEqual([{ id: 'session', title: 'Session', backgroundColor: 'black' }])
+  await settled()
 })
 
 test('the pane is titled with SESSION_LABEL', async ($, on) => {
+  on('process.run', machine(() => ({ value: { exitCode: 1, stdout: '', stderr: '' } })))
+  quietRepo(on as never)
   const opened: { title?: string }[] = []
   on('ui.panes', () => ({ value: [] }))
   on('ui.open', (_, e) => (opened.push(e), { value: { isPlaced: true } }))
@@ -575,6 +602,7 @@ test('the pane is titled with SESSION_LABEL', async ($, on) => {
 
   await $.command.run({ command: 'session-pane', args: '' })
   expect(opened[0]?.title).toBe('Work')
+  await settled()
 })
 
 test('the pane lists uncommitted changes with their line counts', async ($, on) => {
@@ -1049,4 +1077,40 @@ test('summaries run a few at a time and all finish', async () => {
   })
   expect(peak).toBe(4)
   expect(done.sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9])
+})
+
+const opening = ($on: (event: string, hook: (...args: never[]) => unknown) => void) => {
+  $on('env.get', noEnv)
+  $on('ui.panes', () => ({ value: [] }))
+  $on('ui.open', () => ({ value: { isPlaced: true } }))
+}
+
+test('a refresh that finds nothing new writes nothing, so the pane does not redraw', async ($, on) => {
+  const held = store({ repo: worktree, changes: [{ path: 'a.ts', status: 'M', added: 1, removed: 0 }] })
+  const writes: string[] = []
+  on('state.get', held.get)
+  on('state.set', (_, e) => (writes.push(e.key), held.set(_, e)))
+  on('process.run', machine(() => ({ value: { exitCode: 1, stdout: '', stderr: '' } })))
+  quietRepo(on as never)
+  opening(on as never)
+
+  await $.command.run({ command: 'session-pane', args: '' })
+  await settled()
+  expect(writes).toEqual([])
+})
+
+test('the uncommitted changes land without waiting for GitHub', async ($, on) => {
+  const held = store({ repo: worktree })
+  on('state.get', held.get)
+  on('state.set', held.set)
+  let answerGitHub = () => {}
+  on('process.run', machine(() => new Promise(resolve => (answerGitHub = () => resolve({ value: { exitCode: 1, stdout: '', stderr: '' } })))))
+  quietRepo(on as never)
+  opening(on as never)
+
+  await $.command.run({ command: 'session-pane', args: '' })
+  await settled()
+  expect(held.held.get('changes')?.value).toEqual([{ path: 'a.ts', status: 'M', added: 1, removed: 0 }])
+  answerGitHub()
+  await settled()
 })
