@@ -59,7 +59,7 @@ skill.
 ```fish
 cd ~/projects/personal/dotfiles
 git pull
-stow-local   # only needed when files were added or renamed
+stow-local   # only needed when files were added, renamed or removed
 ```
 
 If `git pull` reports diverged histories, the remote history was rewritten. Nothing is wrong with
