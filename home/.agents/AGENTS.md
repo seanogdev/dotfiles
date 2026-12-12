@@ -1,12 +1,11 @@
-- Do not write code comments by default. Write one only when the reader cannot infer it from the code, and keep it as short as possible.
-- Break work into small, logical commits rather than one large batch.
-- `fish` is the default shell. Use `bash` for scripts and commands that need it.
-- In a worktree session, run each git command as its own Bash call from the current directory, with no `cd`, `-C`, `$(git …)` or heredoc around it. A subagent's directory resets between calls, so a subagent starts each command with `cd <worktree> &&` instead.
-- When I ask you to check out, open or work on a branch or PR in a worktree, switch the session into it with `EnterWorktree` (`path` for one that exists). Do not only inspect it from the current directory.
-- When I ask for a new session or a background session, start a separate Claude Code session with `claude --bg -n <name> '<brief>'` from the repo directory. It then appears in `claude agents`. If the work needs its own branch, tell it in the brief to work in a worktree. Use the Agent tool only when I ask for a subagent or an agent.
-- When you remove something, remove it fully. Do not leave a note that says it is gone.
-- `gh pr create`, `gh pr edit` and `gh pr comment` upload images and videos with `--attach '<file>#<alt text>'`. A `![alt text](./file.png)` reference in the body becomes the uploaded file.
-- Code mode puts a command's stderr into `.text()` and `.stdout`. When you parse, save or write back output, such as a PR body, end the command itself with `2>/dev/null`.
-- For a background task that runs more than a couple of minutes, always give the user live progress: where it is (step N of M, cases done), time elapsed, and an estimate of time left. Without it they cannot tell how long it will take. Check that it is still advancing (log growth, CPU) instead of assuming it is.
-- Write a project `AGENTS.md` with only what the repo cannot show: unwritten conventions, the reasons behind choices, gotchas. Leave out anything a config, script or linter already states or enforces.
-- When you mention a PR, issue, commit, task or Sentry issue, write its full URL as plain text. A bare number, or a markdown link whose visible text is the number, gives me nothing to click.
+- No code comments unless the code cannot show it. Keep them short.
+- Small, logical commits.
+- In a worktree session, run each git command as its own Bash call, with no `cd`, `-C`, `$(git …)` or heredoc. A subagent prefixes `cd <worktree> &&`.
+- For a new or background session, run `claude --bg -n <name> '<brief>'` from the repo, and say in the brief if it needs a worktree. Use the Agent tool only when I ask for an agent.
+- Remove things fully, with no note that they are gone.
+- PR bodies, commits and comments cover only the change, not side quests.
+- `gh pr create/edit/comment` upload media with `--attach '<file>#<alt text>'`.
+- In code mode, end a command whose output you parse or write back with `2>/dev/null`.
+- For a background task over a few minutes, report the step, elapsed time and ETA, and check that it still advances.
+- A project `AGENTS.md` holds only what the repo cannot show.
+- Write each PR, issue, commit, task or Sentry issue as its full plain-text URL.
