@@ -48,6 +48,7 @@ const MAX_PORTS = 3
 const SKILLS = [
   { command: 'ssimplify', label: '󰃢 Simplify', busy: '󰃢 Simplifying…', isShown: () => true },
   { command: 'sreview', label: '󰈞 Review', busy: '󰈞 Reviewing…', isShown: () => true },
+  { command: 'improve-performance', label: '󱐋 Improve performance', busy: '󱐋 Improving performance…', isShown: () => true },
   { command: 'sship', label: '󰑮 Ship', busy: '󰑮 Shipping…', isShown: () => true },
   {
     command: 'address-pr',
