@@ -40,6 +40,12 @@ info "Linking dotfiles with stow"
 
 stow -d "$HOME/projects/personal/dotfiles" -t "$HOME" --no-folding --adopt home
 
+# --adopt moved any existing file in $HOME over the repo's copy. Stop before it can be committed.
+if ! git diff --quiet -- home; then
+  git diff --stat -- home
+  fail "Adopted files differ from the repo. Review them with 'git diff', run 'git restore home' to keep the repo's versions, then run setup again."
+fi
+
 # TEMPORARY (2026-09-16): the delegate-context skill and its PreToolUse hooks are
 # gone from the repo. A machine that has not run this yet still has hooks in
 # ~/.claude/settings.json pointing at the deleted scripts, which fails every Read

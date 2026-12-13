@@ -5,7 +5,14 @@ function stow-local --description "Stow dotfiles in the local directory"
         return 0
     end
     if test -d $DOTFILES_DIR
+        # --adopt moves any existing file in $HOME over the repo's copy, so compare the diff before and after.
+        set -l before (git -C $DOTFILES_DIR diff --binary -- home | shasum)
         stow -d $DOTFILES_DIR -t $HOME --no-folding --adopt --stow home
+        if test "$before" != (git -C $DOTFILES_DIR diff --binary -- home | shasum)
+            git -C $DOTFILES_DIR diff --stat -- home
+            echo "stow-local: stow adopted files from \$HOME into the repo. Review them with 'git diff' before you commit." >&2
+            return 1
+        end
         stow-prune --delete
         echo "✓ stow-local: linked $DOTFILES_DIR → $HOME"
     else
