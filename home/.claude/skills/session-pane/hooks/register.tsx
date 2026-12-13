@@ -971,7 +971,6 @@ export const register: Register = on => {
             {merge && <Text color={merge.colour}>{`⇄ ${merge.text}`}</Text>}
           </Box>
         ),
-        <Text key="divider" dimColor>{'─'.repeat(Math.min(inner, 40))}</Text>,
         (current.isWorktree || listening.length > 0) && (
           <Box key="where" columnGap={1} flexWrap="wrap">
             {current.isWorktree && <Text dimColor>{`󰙅 ${current.root.split('/').at(-1)}`}</Text>}
