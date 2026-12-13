@@ -43,7 +43,6 @@ const MERGES: Record<string, { text: string; colour: string }> = {
   DIRTY: { text: 'Merge conflicts', colour: 'red' },
 }
 const ACCENT = 'cyan'
-const DIVIDER = 'gray'
 // Only additions and removals get a colour; M, R and U read fine as letters.
 const STATUS_COLOURS: Partial<Record<ChangeStatus, string>> = { A: 'green', '?': 'green', D: 'red' }
 const IGNORED_COMMANDS = /^(claude|agent-browser|Google Chrome|Chromium|chrome-headless-shell)/i
@@ -798,8 +797,6 @@ export const register: Register = on => {
     // End session acts on the whole session, so it never goes to the viewed agent.
     const toAgent = (command: string) => (command === 'stidy' ? undefined : viewed)
     const isOpen = (panel: PanelId) => !folded.includes(panel)
-    // Exactly the pane's width less a column: a longer line is cut with an ellipsis on the terminal.
-    const divider = (key: string) => <Text key={key} color={DIVIDER}>{'─'.repeat(Math.max(1, e.props.bodyColumns - 1))}</Text>
     const header = (panel: PanelId, name: string, icon: string, title: string, extras?: RenderChildren, right?: RenderChildren) => (
       <Box gap={1} justifyContent="space-between">
         <Box gap={1}>
@@ -820,9 +817,9 @@ export const register: Register = on => {
       </Box>
     )
     const frame = (...sections: RenderChildren[]) => (
-      <Box overflowY="scroll" flexDirection="column">
+      <Box overflowY="scroll" flexDirection="column" rowGap={1}>
         {session}
-        {sections.filter(Boolean).flatMap((part, i) => (i === 0 ? [part] : [divider(`divider:${i}`), part]))}
+        {sections}
       </Box>
     )
     const badge = parseColour(colour)
