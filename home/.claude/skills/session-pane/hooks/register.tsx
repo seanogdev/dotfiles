@@ -25,7 +25,6 @@ const PASSED = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED'])
 
 const MAX_FAILING = 3
 const MAX_CHANGES = 6
-const STATUS_COLOURS: Record<ChangeStatus, string> = { M: 'yellow', A: 'green', '?': 'green', D: 'red', R: 'cyan', U: 'red' }
 const STATE_LETTERS: Record<VcsChange['state'], ChangeStatus> = { modified: 'M', added: 'A', deleted: 'D', untracked: '?', conflict: 'U' }
 const LABEL_TEXT = '#d8e0ff'
 const BAR_WIDTH = 24
@@ -43,6 +42,10 @@ const MERGES: Record<string, { text: string; colour: string }> = {
   BEHIND: { text: 'Behind the base branch', colour: 'yellow' },
   DIRTY: { text: 'Merge conflicts', colour: 'red' },
 }
+const ACCENT = 'cyan'
+const BORDER = 'gray'
+// Only additions and removals get a colour; M, R and U read fine as letters.
+const STATUS_COLOURS: Partial<Record<ChangeStatus, string>> = { A: 'green', '?': 'green', D: 'red' }
 const IGNORED_COMMANDS = /^(claude|agent-browser|Google Chrome|Chromium|chrome-headless-shell)/i
 const MAX_PORTS = 3
 const SKILLS = [
@@ -63,7 +66,7 @@ const SKILLS = [
 const DIFFTOOL_MS = 600_000
 const END_LOG = '/tmp/session-pane-end.log'
 const MAX_SESSIONS = 8
-const SESSION_STATES: Record<string, { glyph: string; colour: string }> = {
+const SESSION_STATES: Record<string, { glyph: string; colour?: string }> = {
   working: { glyph: '●', colour: 'yellow' },
   busy: { glyph: '●', colour: 'yellow' },
   done: { glyph: '✓', colour: 'green' },
@@ -178,7 +181,7 @@ export const parseSessions = (output: string, currentId = ''): Session[] => {
   }
 }
 
-export const sessionState = (state: string) => SESSION_STATES[state] ?? { glyph: '◆', colour: 'magenta' }
+export const sessionState = (state: string) => SESSION_STATES[state] ?? { glyph: '◆' }
 
 export const parseListeners = (output: string) => {
   const listeners: { pid: string; port: number }[] = []
@@ -802,9 +805,11 @@ export const register: Register = on => {
     // End session acts on the whole session, so it never goes to the viewed agent.
     const toAgent = (command: string) => (command === 'stidy' ? undefined : viewed)
     const isOpen = (panel: PanelId) => !folded.includes(panel)
-    const fold = (panel: PanelId, name: string) => (
+    const heading = (panel: PanelId, name: string, icon: string, title: string) => (
       <Button key={`fold:${panel}`} plain label={`${isOpen(panel) ? 'Collapse' : 'Expand'} ${name}`} onPress={() => void togglePanel($, panel)}>
-        <Text dimColor>{isOpen(panel) ? '▾' : '▸'}</Text>
+        <Text dimColor>{isOpen(panel) ? '▾ ' : '▸ '}</Text>
+        <Text color={ACCENT}>{`${icon} `}</Text>
+        <Text bold>{title}</Text>
       </Button>
     )
     const badge = parseColour(colour)
@@ -820,16 +825,13 @@ export const register: Register = on => {
     const rexBackground = isRex(program, rexBin) ? self : undefined
     const shell = terminal(program, current?.root ?? '', rexBin, rexBackground ? undefined : rexBlock, configDir)
     const others = background.length > 0 && (
-      <Box flexDirection="column" borderStyle="round" borderColor="blue" paddingX={1}>
-        <Box gap={1}>
-          {fold('sessions', 'sessions')}
-          <Text bold color="blue">{`󰚩 Sessions ${background.length}`}</Text>
-        </Box>
+      <Box flexDirection="column" borderStyle="round" borderColor={BORDER} paddingX={1}>
+        {heading('sessions', 'sessions', '󰚩', `Sessions ${background.length}`)}
         {isOpen('sessions') && background.slice(0, MAX_SESSIONS).map(other => {
           const state = sessionState(other.state)
           return (
             <Box key={other.id} gap={1}>
-              <Text color={state.colour}>{state.glyph}</Text>
+              <Text color={state.colour} dimColor={!state.colour}>{state.glyph}</Text>
               <Box flexShrink={1}>
                 {other.isCurrent ? (
                   <Text bold wrap="truncate-end">{other.name}</Text>
@@ -842,7 +844,7 @@ export const register: Register = on => {
               <Text dimColor wrap="truncate-start">{other.cwd.split('/').at(-1)}</Text>
               {!other.isCurrent && (
                 <Button key={`end:${other.id}`} plain label="✕" onPress={() => void endSession($, other, configDir)}>
-                  <Text color="red">✕</Text>
+                  <Text dimColor>✕</Text>
                 </Button>
               )}
             </Box>
@@ -862,18 +864,15 @@ export const register: Register = on => {
       const label = lists[value] ? `${text} ${lists[value].length}` : text
       return (
         <Button key={`review-tab-${value}`} plain label={label} onPress={() => selectScope(value)}>
-          <Text bold={scope === value} color={scope === value ? 'cyan' : undefined} dimColor={scope !== value}>{label}</Text>
+          <Text bold={scope === value} color={scope === value ? ACCENT : undefined} dimColor={scope !== value}>{label}</Text>
         </Button>
       )
     }
     const awaitingReview = !(lists.me?.length === 0 && lists.teams?.length === 0) && (
-      <Box flexDirection="column" borderStyle="round" borderColor="cyan" paddingX={1}>
+      <Box flexDirection="column" borderStyle="round" borderColor={BORDER} paddingX={1}>
         <Box justifyContent="space-between" gap={1}>
           <Box gap={2}>
-            <Box gap={1}>
-              {fold('reviews', 'awaiting review')}
-              <Text bold color="cyan">󰈈 Awaiting review</Text>
-            </Box>
+            {heading('reviews', 'awaiting review', '󰈈', 'Awaiting review')}
             {tab('me', 'Me')}
             {tab('teams', 'Me + teams')}
           </Box>
@@ -888,7 +887,7 @@ export const register: Register = on => {
                 <Text bold dimColor={review.isDraft} wrap="truncate-end">{review.title}</Text>
                 <Box gap={1}>
                   <Link href={review.url} label={`${review.repo.split('/').at(-1)}#${review.number}`} />
-                  <Text color="blue" wrap="truncate-end">{`@${review.author}`}</Text>
+                  <Text dimColor wrap="truncate-end">{`@${review.author}`}</Text>
                   <Text dimColor>{age(review.updatedAt, now)}</Text>
                 </Box>
                 <Box paddingLeft={2} flexDirection="column">
@@ -897,7 +896,7 @@ export const register: Register = on => {
                   ) : (
                     summaryLines(review.summary).map(line => (
                       <Text key={line.label ?? line.text} wrap="wrap">
-                        {line.label && <Text bold color={line.label === SINCE_LABEL ? 'yellow' : 'cyan'}>{`${line.label}: `}</Text>}
+                        {line.label && <Text color={ACCENT}>{`${line.label}: `}</Text>}
                         <Text dimColor>{line.text}</Text>
                       </Text>
                     ))
@@ -932,12 +931,11 @@ export const register: Register = on => {
         {session}
         {others}
         <Box flexWrap="wrap" columnGap={CARD_GAP} rowGap={1}>
-          <Box width={width} flexDirection="column" borderStyle="round" borderColor={open ? stateColour(open.state) : 'cyan'} paddingX={1}>
+          <Box width={width} flexDirection="column" borderStyle="round" borderColor={BORDER} paddingX={1}>
             <Box justifyContent="space-between" gap={1}>
               <Box gap={1}>
-                {fold('pr', 'pull request')}
+                {heading('pr', 'pull request', '󰊤', open ? `#${open.number}` : 'Branch')}
                 {open && <Text bold color="black" backgroundColor={stateColour(open.state)}>{` ${label(open.state)} `}</Text>}
-                {open && <Text bold>{`#${open.number}`}</Text>}
                 {!open && <Text dimColor>No PR for this branch.</Text>}
               </Box>
               {review && <Text color={review.colour}>{review.text}</Text>}
@@ -946,7 +944,7 @@ export const register: Register = on => {
               <Box flexDirection="column">
                 {open && (
                   <Box flexDirection="column">
-                    <Text bold>{open.title}</Text>
+                    <Text>{open.title}</Text>
                     {bar.length > 0 && (
                       <Box gap={1}>
                         <Box flexShrink={0}>
@@ -962,7 +960,7 @@ export const register: Register = on => {
                       </Box>
                     )}
                     {open.failing.slice(0, MAX_FAILING).map(name => (
-                      <Text key={name} color="red" dimColor wrap="truncate-end">{`  ✗ ${name}`}</Text>
+                      <Text key={name} color="red" wrap="truncate-end">{`  ✗ ${name}`}</Text>
                     ))}
                     <Box gap={1}>
                       <Text color="green">{`+${open.additions}`}</Text>
@@ -976,9 +974,9 @@ export const register: Register = on => {
                 <Text dimColor>{'─'.repeat(inner)}</Text>
                 {(current.isWorktree || listening.length > 0) && (
                   <Box columnGap={1} flexWrap="wrap">
-                    {current.isWorktree && <Text color="magenta">{`󰙅 ${current.root.split('/').at(-1)}`}</Text>}
+                    {current.isWorktree && <Text dimColor>{`󰙅 ${current.root.split('/').at(-1)}`}</Text>}
                     {current.isWorktree && listening.length > 0 && <Text dimColor>·</Text>}
-                    {listening.length > 0 && <Text color="green">󰖟</Text>}
+                    {listening.length > 0 && <Text dimColor>󰖟</Text>}
                     {listening.map(port => (
                       <Link key={String(port)} href={`http://localhost:${port}`} label={`localhost:${port}`} />
                     ))}
@@ -997,10 +995,9 @@ export const register: Register = on => {
             )}
           </Box>
           {edited.length > 0 && (
-            <Box width={width} flexDirection="column" borderStyle="round" borderColor="yellow" paddingX={1}>
+            <Box width={width} flexDirection="column" borderStyle="round" borderColor={BORDER} paddingX={1}>
               <Box gap={2}>
-                {fold('changes', 'uncommitted changes')}
-                <Text bold color="yellow">{`󰊢 ${edited.length} uncommitted`}</Text>
+                {heading('changes', 'uncommitted changes', '󰊢', `${edited.length} uncommitted`)}
                 <Link href={vscodeUrl(current.root)}>
                   <Text color="green">{`+${edited.reduce((sum, change) => sum + change.added, 0)}`}</Text>{' '}
                   <Text color="red">{`−${edited.reduce((sum, change) => sum + change.removed, 0)}`}</Text>
@@ -1008,7 +1005,7 @@ export const register: Register = on => {
               </Box>
               {isOpen('changes') && edited.slice(0, MAX_CHANGES).map(change => (
                 <Box key={change.path} gap={1}>
-                  <Text bold color={statusColour(change.status)}>{change.status}</Text>
+                  <Text bold color={statusColour(change.status)} dimColor={!statusColour(change.status)}>{change.status}</Text>
                   <Box flexGrow={1} flexShrink={1}>
                     <Button key={`diff:${change.path}`} label={change.path} onPress={() => void openDiff($, current.root, change)}>
                       <Text wrap="truncate-start">{change.path}</Text>
@@ -1021,11 +1018,10 @@ export const register: Register = on => {
               {isOpen('changes') && edited.length > MAX_CHANGES && <Text dimColor>{`+${edited.length - MAX_CHANGES} more`}</Text>}
             </Box>
           )}
-          <Box width={width} flexDirection="column" borderStyle="round" borderColor="magenta" paddingX={1}>
+          <Box width={width} flexDirection="column" borderStyle="round" borderColor={BORDER} paddingX={1}>
             <Box gap={1}>
-              {fold('skills', 'skills')}
-              <Text bold color="magenta">Skills</Text>
-              {viewed && <Text color="magenta" wrap="truncate-end">{`→ ${viewedName}`}</Text>}
+              {heading('skills', 'skills', '󰒓', 'Skills')}
+              {viewed && <Text dimColor wrap="truncate-end">{`→ ${viewedName}`}</Text>}
             </Box>
             {isOpen('skills') && (
               <Box flexDirection="column">
