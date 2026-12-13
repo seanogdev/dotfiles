@@ -80,7 +80,7 @@ const SUMMARY_CONCURRENCY = 4
 const MAX_DIFF = 20_000
 const SUMMARIES_KEY = 'review-bullets-3'
 const COLLAPSED_KEY = 'collapsed'
-const PANELS: readonly PanelId[] = ['sessions', 'pr', 'changes', 'skills', 'reviews']
+const PANELS: readonly PanelId[] = ['pr', 'changes', 'skills', 'workspace', 'terminal', 'sessions', 'reviews']
 const OLD_SUMMARIES_KEYS = ['review-bullets', 'review-bullets-2']
 const SINCE_LABEL = 'Since your review'
 const ABOUT_LABEL = 'Summary'
@@ -922,7 +922,7 @@ export const register: Register = on => {
       ),
     )
 
-    if (!current) return frame(others, <Text key="no-repo" dimColor>Not in a git repository.</Text>, awaitingReview)
+    if (!current) return frame(<Text key="no-repo" dimColor>Not in a git repository.</Text>, others, awaitingReview)
 
     const review = open && REVIEWS[open.review]
     const merge = open && MERGES[open.merge]
@@ -935,10 +935,17 @@ export const register: Register = on => {
       'pr',
       header(
         'pr',
-        'pull request',
-        '󰊤',
-        open ? `#${open.number}` : 'Branch',
-        open ? <Text bold color="black" backgroundColor={stateColour(open.state)}>{` ${label(open.state)} `}</Text> : <Text dimColor>No PR for this branch.</Text>,
+        'branch',
+        '󰘬',
+        current.branch || current.root.split('/').at(-1) || 'Detached',
+        open ? (
+          <Box gap={1}>
+            <Text bold color="black" backgroundColor={stateColour(open.state)}>{` ${label(open.state)} `}</Text>
+            <Text bold>{`#${open.number}`}</Text>
+          </Box>
+        ) : (
+          <Text dimColor>No PR for this branch.</Text>
+        ),
         review && <Text color={review.colour}>{review.text}</Text>,
       ),
       isOpen('pr') && [
@@ -971,6 +978,13 @@ export const register: Register = on => {
             {merge && <Text color={merge.colour}>{`⇄ ${merge.text}`}</Text>}
           </Box>
         ),
+      ],
+    )
+
+    const workspace = section(
+      'workspace',
+      header('workspace', 'workspace', '󰏗', 'Workspace'),
+      isOpen('workspace') && [
         (current.isWorktree || listening.length > 0) && (
           <Box key="where" columnGap={1} flexWrap="wrap">
             {current.isWorktree && <Text dimColor>{`󰙅 ${current.root.split('/').at(-1)}`}</Text>}
@@ -986,11 +1000,18 @@ export const register: Register = on => {
           <Link href={vscodeUrl(current.root)} label="󰨞 Code" />
           {current.github && <Link href={current.github} label="󰊤 Repo" />}
         </Box>,
-        <Box key="splits" columnGap={2} flexWrap="wrap">
+      ],
+    )
+
+    const splits = section(
+      'terminal',
+      header('terminal', 'terminal', '󰆍', 'Terminal'),
+      isOpen('terminal') && (
+        <Box columnGap={2} flexWrap="wrap">
           <Button key="vertical" plain label="󰯌 Split V" onPress={() => void openSplit($, shell?.vertical, program, rexBackground)} />
           <Button key="horizontal" plain label="󰯋 Split H" onPress={() => void openSplit($, shell?.horizontal, program, rexBackground)} />
-        </Box>,
-      ],
+        </Box>
+      ),
     )
 
     const uncommitted = edited.length > 0 && section(
@@ -1055,6 +1076,6 @@ export const register: Register = on => {
       ),
     )
 
-    return frame(others, branch, uncommitted, skillList, awaitingReview)
+    return frame(branch, uncommitted, skillList, workspace, splits, others, awaitingReview)
   })
 }

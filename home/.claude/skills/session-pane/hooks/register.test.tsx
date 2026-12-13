@@ -831,9 +831,20 @@ test('a panel collapses to its header, and the choice is saved for the next sess
   expect(saved.at(-1)).toEqual([])
 })
 
-test('a collapsed PR card keeps its state and number in the header', async ($, on) => {
+test('a collapsed branch section keeps the branch and PR state in its heading', async ($, on) => {
+  const pr = { number: 7, title: 'Add a pane', url: 'https://github.com/o/r/pull/7', state: 'OPEN', review: '', checks: { passed: 1, failed: 0, pending: 0 }, failing: [], comments: 0, additions: 1, deletions: 0, files: 1, merge: '' }
   on('env.get', noEnv)
-  on('state.get', seed({ repo: worktree, collapsed: ['pr'] }))
+  on('state.get', seed({ repo: worktree, pr: { shape: 'pr-2', value: pr }, collapsed: ['pr'] }))
+  const ui = await $.ui.mount(PANE)
+  expect(await ui.find({ text: /^x$/ })).toBeTruthy()
+  expect(await ui.find({ text: / Open / })).toBeTruthy()
+  expect(await ui.find({ text: /^#7$/ })).toBeTruthy()
+  expect(await ui.find({ text: /Add a pane/ })).toBeUndefined()
+})
+
+test('a collapsed terminal section hides the split buttons', async ($, on) => {
+  on('env.get', noEnv)
+  on('state.get', seed({ repo: worktree, collapsed: ['terminal'] }))
   const ui = await $.ui.mount(PANE)
   expect(await ui.find({ text: /No PR for this branch/ })).toBeTruthy()
   expect(await ui.find({ type: 'Button', key: 'vertical' })).toBeUndefined()

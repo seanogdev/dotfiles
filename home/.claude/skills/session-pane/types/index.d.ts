@@ -31,7 +31,7 @@ export type Review = {
 }
 
 export type ReviewScope = 'me' | 'teams'
-export type PanelId = 'sessions' | 'pr' | 'changes' | 'skills' | 'reviews'
+export type PanelId = 'pr' | 'changes' | 'skills' | 'workspace' | 'terminal' | 'sessions' | 'reviews'
 export type ReviewLists = Record<ReviewScope, Review[] | null>
 
 declare module 'claude-code' {
