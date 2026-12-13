@@ -132,6 +132,7 @@ export const terminal = (program: string | undefined, root: string, rexBin?: str
     return {
       vertical: [rex, 'split', ...anchor, '--split=right', '-c', root],
       horizontal: [rex, 'split', ...anchor, '--split=below', '-c', root],
+      tab: [rex, 'window', 'new', '-c', root],
     }
   if (program === 'ghostty')
     return {
@@ -1003,6 +1004,7 @@ export const register: Register = on => {
       ],
     )
 
+    const newTab = shell?.tab
     const splits = section(
       'terminal',
       header('terminal', 'terminal', '󰆍', 'Terminal'),
@@ -1010,6 +1012,7 @@ export const register: Register = on => {
         <Box columnGap={2} flexWrap="wrap">
           <Button key="vertical" plain label="󰯌 Split V" onPress={() => void openSplit($, shell?.vertical, program, rexBackground)} />
           <Button key="horizontal" plain label="󰯋 Split H" onPress={() => void openSplit($, shell?.horizontal, program, rexBackground)} />
+          {newTab && <Button key="new-tab" plain label="󰓩 New tab" onPress={() => void openTerminal($, newTab)} />}
         </Box>
       ),
     )

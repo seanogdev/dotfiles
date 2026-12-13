@@ -81,6 +81,18 @@ test('the split buttons open the repo beside Claude in the current terminal', as
   await ui.press({ key: 'horizontal' })
   await tick()
   expect(runs.at(-1)).toEqual(['/rex/bin/rex', 'split', '-b', 'block:1', '--split=below', '-c', worktree.root])
+  await ui.press({ key: 'new-tab' })
+  await tick()
+  expect(runs.at(-1)).toEqual(['/rex/bin/rex', 'window', 'new', '-c', worktree.root])
+  await ui.unmount()
+})
+
+test('only Rex gets a New tab button', async ($, on) => {
+  on('env.get', (_, e) => ({ value: { TERM_PROGRAM: 'ghostty' }[e.name] }))
+  on('state.get', seed({ repo: worktree }))
+  const ui = await $.ui.mount(PANE)
+  expect(await ui.find({ type: 'Button', key: 'vertical' })).toBeDefined()
+  expect(await ui.find({ type: 'Button', key: 'new-tab' })).toBeUndefined()
   await ui.unmount()
 })
 
