@@ -798,17 +798,17 @@ export const register: Register = on => {
     // End session acts on the whole session, so it never goes to the viewed agent.
     const toAgent = (command: string) => (command === 'stidy' ? undefined : viewed)
     const isOpen = (panel: PanelId) => !folded.includes(panel)
-    const rule = '─'.repeat(Math.max(1, e.props.bodyColumns))
+    // Exactly the pane's width less a column: a longer line is cut with an ellipsis on the terminal.
+    const divider = (key: string) => <Text key={key} color={DIVIDER}>{'─'.repeat(Math.max(1, e.props.bodyColumns - 1))}</Text>
     const header = (panel: PanelId, name: string, icon: string, title: string, extras?: RenderChildren, right?: RenderChildren) => (
-      <Box gap={1}>
-        <Button key={`fold:${panel}`} plain label={`${isOpen(panel) ? 'Collapse' : 'Expand'} ${name}`} onPress={() => void togglePanel($, panel)}>
-          <Text dimColor>{isOpen(panel) ? '▾ ' : '▸ '}</Text>
-          <Text color={ACCENT}>{`${icon} `}</Text>
-          <Text bold color={ACCENT}>{title}</Text>
-        </Button>
-        {extras}
-        <Box flexGrow={1} width={0}>
-          <Text color={DIVIDER} wrap="clip">{rule}</Text>
+      <Box gap={1} justifyContent="space-between">
+        <Box gap={1}>
+          <Button key={`fold:${panel}`} plain label={`${isOpen(panel) ? 'Collapse' : 'Expand'} ${name}`} onPress={() => void togglePanel($, panel)}>
+            <Text dimColor>{isOpen(panel) ? '▾ ' : '▸ '}</Text>
+            <Text color={ACCENT}>{`${icon} `}</Text>
+            <Text bold color={ACCENT}>{title}</Text>
+          </Button>
+          {extras}
         </Box>
         {right}
       </Box>
@@ -820,9 +820,9 @@ export const register: Register = on => {
       </Box>
     )
     const frame = (...sections: RenderChildren[]) => (
-      <Box overflowY="scroll" flexDirection="column" rowGap={1}>
+      <Box overflowY="scroll" flexDirection="column">
         {session}
-        {sections}
+        {sections.filter(Boolean).flatMap((part, i) => (i === 0 ? [part] : [divider(`divider:${i}`), part]))}
       </Box>
     )
     const badge = parseColour(colour)
@@ -896,7 +896,7 @@ export const register: Register = on => {
         <Button key="refresh-reviews" plain label="↻ Refresh" onPress={() => void refreshReviews($)} />,
       ),
       isOpen('reviews') && (
-          <Box flexDirection="column" rowGap={1}>
+          <Box flexDirection="column">
             {!shown && <Text dimColor>Loading…</Text>}
             {shown?.length === 0 && <Text dimColor>Nothing waiting on you here.</Text>}
             {shown?.map(review => (
@@ -970,10 +970,11 @@ export const register: Register = on => {
               <Text color="red">{`−${open.deletions}`}</Text>
               <Text dimColor>{`· ${open.files} files`}</Text>
               {open.comments > 0 && <Text dimColor>{`· 󰍪 ${open.comments}`}</Text>}
-              {merge && <Text color={merge.colour}>{`· ⇄ ${merge.text}`}</Text>}
             </Box>
+            {merge && <Text color={merge.colour}>{`⇄ ${merge.text}`}</Text>}
           </Box>
         ),
+        <Text key="divider" dimColor>{'─'.repeat(Math.min(inner, 40))}</Text>,
         (current.isWorktree || listening.length > 0) && (
           <Box key="where" columnGap={1} flexWrap="wrap">
             {current.isWorktree && <Text dimColor>{`󰙅 ${current.root.split('/').at(-1)}`}</Text>}
@@ -988,6 +989,8 @@ export const register: Register = on => {
           {open && <Link href={open.url} label="󰊤 PR ↗" />}
           <Link href={vscodeUrl(current.root)} label="󰨞 Code" />
           {current.github && <Link href={current.github} label="󰊤 Repo" />}
+        </Box>,
+        <Box key="splits" columnGap={2} flexWrap="wrap">
           <Button key="vertical" plain label="󰯌 Split V" onPress={() => void openSplit($, shell?.vertical, program, rexBackground)} />
           <Button key="horizontal" plain label="󰯋 Split H" onPress={() => void openSplit($, shell?.horizontal, program, rexBackground)} />
         </Box>,
