@@ -103,7 +103,7 @@ cd ~/projects/personal/dotfiles
 <summary><strong>What <code>setup.sh</code> does</strong></summary>
 
 1. Installs stow and symlinks `home/` into `$HOME`.
-2. Installs the `.Brewfile` packages.
+2. Installs the `.Brewfile` packages, Fisher included, then the Fish plugins.
 3. Sets a global Node LTS with pnpm.
 4. Copies the fonts from iCloud Drive.
 5. Makes Fish the default shell.

@@ -61,6 +61,10 @@ info "Installing Brewfile packages..."
 
 brew bundle install --global
 
+info "Installing fish plugins"
+
+fish -c 'fisher update'
+
 info "Installing a global Node with pnpm"
 
 PNPM_HOME="$HOME/Library/pnpm" PATH="$HOME/Library/pnpm/bin:$PATH" pnpm runtime set node lts -g

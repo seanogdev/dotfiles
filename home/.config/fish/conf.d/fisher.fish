@@ -1,8 +1,3 @@
-# if fisher is not installed, install it
-if not type -q fisher
-    curl -sL https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish | source && fisher update
-end
-
 set --query fisher_path || exit
 
 set fish_function_path $fish_function_path[1] $fisher_path/functions $fish_function_path[2..-1]
