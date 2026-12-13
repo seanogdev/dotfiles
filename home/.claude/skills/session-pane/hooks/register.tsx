@@ -43,7 +43,7 @@ const MERGES: Record<string, { text: string; colour: string }> = {
   DIRTY: { text: 'Merge conflicts', colour: 'red' },
 }
 const ACCENT = 'cyan'
-const BORDER = 'gray'
+const DIVIDER = 'gray'
 // Only additions and removals get a colour; M, R and U read fine as letters.
 const STATUS_COLOURS: Partial<Record<ChangeStatus, string>> = { A: 'green', '?': 'green', D: 'red' }
 const IGNORED_COMMANDS = /^(claude|agent-browser|Google Chrome|Chromium|chrome-headless-shell)/i
@@ -808,7 +808,7 @@ export const register: Register = on => {
         </Button>
         {extras}
         <Box flexGrow={1} width={0}>
-          <Text color={BORDER} wrap="clip">{rule}</Text>
+          <Text color={DIVIDER} wrap="clip">{rule}</Text>
         </Box>
         {right}
       </Box>
@@ -820,11 +820,9 @@ export const register: Register = on => {
       </Box>
     )
     const frame = (...sections: RenderChildren[]) => (
-      <Box overflowY="scroll" flexDirection="column">
+      <Box overflowY="scroll" flexDirection="column" rowGap={1}>
         {session}
-        <Box flexDirection="column" borderStyle="round" borderColor={BORDER} paddingX={1} rowGap={1}>
-          {sections}
-        </Box>
+        {sections}
       </Box>
     )
     const badge = parseColour(colour)
@@ -931,7 +929,7 @@ export const register: Register = on => {
 
     const review = open && REVIEWS[open.review]
     const merge = open && MERGES[open.merge]
-    const inner = Math.max(1, e.props.bodyColumns - 6)
+    const inner = Math.max(1, e.props.bodyColumns - 2)
     const counts = open ? [open.checks.passed, open.checks.failed, open.checks.pending].filter((n, i) => i === 0 || n > 0) : []
     const bar = open ? checkBar(open.checks, Math.min(BAR_WIDTH, Math.max(6, inner - counts.reduce((sum, n) => sum + String(n).length + 2, 0)))) : []
     const totals = { added: edited.reduce((sum, change) => sum + change.added, 0), removed: edited.reduce((sum, change) => sum + change.removed, 0) }
