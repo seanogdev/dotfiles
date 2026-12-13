@@ -1027,7 +1027,7 @@ export const register: Register = on => {
       'skills',
       header('skills', 'skills', '󰒓', 'Skills', viewed && <Text dimColor wrap="truncate-end">{`→ ${viewedName}`}</Text>),
       isOpen('skills') && (
-        <Box columnGap={3} flexWrap="wrap">
+        <Box flexDirection="column">
           {actions(current, open)
             .filter(action => action.command !== 'stidy' || self)
             .map(action => ({ ...action, ...(action.command === 'stidy' ? endLabels(current) : {}) }))
