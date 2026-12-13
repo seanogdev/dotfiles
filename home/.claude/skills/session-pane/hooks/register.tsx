@@ -53,7 +53,7 @@ const SKILLS = [
   { command: 'sship', label: '󰑮 Ship', busy: '󰑮 Shipping…', isShown: () => true },
   { command: 'sfix', label: '󰍪 Address feedback', busy: '󰍪 Addressing feedback…', isShown: () => true },
   {
-    command: 'smerge',
+    command: 'sconflict',
     label: '⇄ Resolve conflicts',
     busy: '⇄ Resolving conflicts…',
     isShown: (_: Repo, open: Pr | null) => !!open && open.state !== 'MERGED' && open.state !== 'CLOSED',
