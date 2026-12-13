@@ -665,6 +665,13 @@ async function runSkill($: Api, command: string) {
   return isRun
 }
 
+const agentSkillPrompt = (command: string) => `Run the /${command} skill now: call the Skill tool with skill "${command}".`
+
+async function sendSkill($: Api, agentId: string, agentName: string, command: string) {
+  const sent = await $.session.send({ to: { agentId }, text: agentSkillPrompt(command) })
+  await $.ui.toast(sent.isDelivered ? `Sent /${command} to ${agentName}` : `Couldn't send /${command} to ${agentName}: ${sent.reason}`)
+}
+
 async function endLater($: Api, self: Session) {
   await update($, ending, () => false)
   const configDir = await $.env.get('CLAUDE_CONFIG_DIR')
@@ -771,7 +778,8 @@ export const register: Register = on => {
       isBehind = false
       $.clock.after(1, () => void refresh($))
     }
-    const [current, listening, edited, runs, open, colour, name, program, rexBin, rexBlock, background, configDir, lists, scope, folded] = await Promise.all([
+    const viewed = e.props.view.agentId
+    const [current, listening, edited, runs, open, colour, name, program, rexBin, rexBlock, background, configDir, lists, scope, folded, agents] = await Promise.all([
       read($, repo),
       read($, ports),
       read($, changes),
@@ -787,7 +795,12 @@ export const register: Register = on => {
       read($, reviews),
       read($, reviewScope),
       read($, collapsed),
+      viewed ? $.agent.list() : [],
     ])
+    const viewedAgent = agents.find(agent => agent.id === viewed)
+    const viewedName = viewedAgent ? viewedAgent.name || viewedAgent.description || viewedAgent.type : 'agent'
+    // End session acts on the whole session, so it never goes to the viewed agent.
+    const toAgent = (command: string) => (command === 'stidy' ? undefined : viewed)
     const isOpen = (panel: PanelId) => !folded.includes(panel)
     const fold = (panel: PanelId, name: string) => (
       <Button key={`fold:${panel}`} plain label={`${isOpen(panel) ? 'Collapse' : 'Expand'} ${name}`} onPress={() => void togglePanel($, panel)}>
@@ -1012,6 +1025,7 @@ export const register: Register = on => {
             <Box gap={1}>
               {fold('skills', 'skills')}
               <Text bold color="magenta">Skills</Text>
+              {viewed && <Text color="magenta" wrap="truncate-end">{`→ ${viewedName}`}</Text>}
             </Box>
             {isOpen('skills') && (
               <Box flexDirection="column">
@@ -1019,7 +1033,7 @@ export const register: Register = on => {
                   .filter(action => action.command !== 'stidy' || self)
                   .map(action => ({ ...action, ...(action.command === 'stidy' ? endLabels(current) : {}) }))
                   .map(action =>
-                  runs[action.command] ? (
+                  runs[action.command] && !toAgent(action.command) ? (
                     <Text key={action.command} dimColor wrap="truncate-end">
                       {action.busy}
                     </Text>
@@ -1028,7 +1042,12 @@ export const register: Register = on => {
                       key={action.command}
                       plain
                       label={action.label}
-                      onPress={() => void (action.command === 'stidy' && self ? endCurrentSession($, self, current) : runSkill($, action.command))}
+                      onPress={() => {
+                        const agentId = toAgent(action.command)
+                        if (agentId) void sendSkill($, agentId, viewedName, action.command)
+                        else if (action.command === 'stidy' && self) void endCurrentSession($, self, current)
+                        else void runSkill($, action.command)
+                      }}
                     >
                       <Text wrap="truncate-end">{action.label}</Text>
                     </Button>

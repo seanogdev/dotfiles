@@ -366,6 +366,71 @@ test('a skill whose run ended with the session idle is settled at once', async (
   await ui.unmount()
 })
 
+const helper = { id: 'agent-1', name: 'helper', description: 'Fix the tests', type: 'general-purpose' }
+const VIEWING_HELPER = { ...PANE, props: { ...PANE.props, view: { agentId: helper.id } } }
+
+test('a skill button sends its skill to the agent in view, not the main conversation', async ($, on) => {
+  const state = store({ repo: worktree, skills: { sship: 'running' } })
+  on('env.get', noEnv)
+  on('state.get', state.get)
+  on('state.set', state.set)
+  on('agent.list', () => ({ value: [helper] }))
+  const commands: string[] = []
+  on('command.run', (_, e) => (commands.push(e.command), { text: '' }))
+  const sent: { to: string; text: string }[] = []
+  on('session.send', (_, e) => (sent.push({ to: e.to, text: e.text }), { isDelivered: true }))
+  const toasts: string[] = []
+  on('ui.toast', (_, e) => (toasts.push(e.text), { value: {} }))
+  const ui = await $.ui.mount(VIEWING_HELPER)
+
+  expect(await ui.find({ type: 'Text', text: '→ helper' })).toBeDefined()
+  await ui.press({ key: 'sship' })
+  await settled()
+  expect(commands).toEqual([])
+  expect(sent).toHaveLength(1)
+  expect(sent[0].text).toContain('/sship')
+  expect(toasts).toEqual(['Sent /sship to helper'])
+  expect(state.held.get('skills')?.value).toEqual({ sship: 'running' })
+  await ui.unmount()
+})
+
+test('a skill the agent in view could not be sent says why', async ($, on) => {
+  const state = store({ repo: worktree })
+  on('env.get', noEnv)
+  on('state.get', state.get)
+  on('state.set', state.set)
+  on('agent.list', () => ({ value: [helper] }))
+  on('session.send', () => ({ isDelivered: false, reason: 'no such agent' }))
+  const toasts: string[] = []
+  on('ui.toast', (_, e) => (toasts.push(e.text), { value: {} }))
+  const ui = await $.ui.mount(VIEWING_HELPER)
+
+  await ui.press({ key: 'sreview' })
+  await settled()
+  expect(toasts).toEqual(["Couldn't send /sreview to helper: no such agent"])
+  await ui.unmount()
+})
+
+test('End session ends the session even while an agent is in view', async ($, on) => {
+  const state = store({ repo: worktree, sessions: [self] })
+  on('env.get', noEnv)
+  on('state.get', state.get)
+  on('state.set', state.set)
+  on('agent.list', () => ({ value: [helper] }))
+  const commands: string[] = []
+  on('command.run', (_, e) => (commands.push(e.command), { text: '' }))
+  const sent: string[] = []
+  on('session.send', (_, e) => (sent.push(e.text), { isDelivered: true }))
+  on('session.info', () => ({ value: { state: { status: 'busy' } } }))
+  const ui = await $.ui.mount(VIEWING_HELPER)
+
+  await ui.press({ key: 'stidy' })
+  await tick()
+  expect(commands).toEqual(['stidy'])
+  expect(sent).toEqual([])
+  await ui.unmount()
+})
+
 test('a skill the engine refused is no longer queued', async ($, on) => {
   const state = store({ repo: worktree, sessions: [self] })
   on('env.get', noEnv)
