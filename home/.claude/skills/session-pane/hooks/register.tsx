@@ -882,19 +882,14 @@ export const register: Register = on => {
     }
     const awaitingReview = !(lists.me?.length === 0 && lists.teams?.length === 0) && section(
       'reviews',
-      header(
-        'reviews',
-        'awaiting review',
-        '󰈈',
-        'Awaiting review',
-        <Box gap={2}>
-          {tab('me', 'Me')}
-          {tab('teams', 'Me + teams')}
-        </Box>,
-        <Button key="refresh-reviews" plain label="↻ Refresh" onPress={() => void refreshReviews($)} />,
-      ),
+      header('reviews', 'awaiting review', '󰈈', 'Awaiting review'),
       isOpen('reviews') && (
           <Box flexDirection="column">
+            <Box gap={2}>
+              {tab('me', 'Me')}
+              {tab('teams', 'Me + teams')}
+              <Button key="refresh-reviews" plain label="↻ Refresh" onPress={() => void refreshReviews($)} />
+            </Box>
             {!shown && <Text dimColor>Loading…</Text>}
             {shown?.length === 0 && <Text dimColor>Nothing waiting on you here.</Text>}
             {shown?.map(review => (
