@@ -986,21 +986,11 @@ export const register: Register = on => {
       'workspace',
       header('workspace', 'workspace', '󰏗', 'Workspace'),
       isOpen('workspace') && [
-        (current.isWorktree || listening.length > 0) && (
-          <Box key="where" columnGap={1} flexWrap="wrap">
-            {current.isWorktree && <Text dimColor>{`󰙅 ${current.root.split('/').at(-1)}`}</Text>}
-            {current.isWorktree && listening.length > 0 && <Text dimColor>·</Text>}
-            {listening.length > 0 && <Text dimColor>󰖟</Text>}
-            {listening.map(port => (
-              <Link key={String(port)} href={`http://localhost:${port}`} label={`localhost:${port}`} />
-            ))}
-          </Box>
-        ),
-        <Box key="links" columnGap={2} flexWrap="wrap">
-          {open && <Link href={open.url} label="󰊤 PR ↗" />}
-          <Link href={vscodeUrl(current.root)} label="󰨞 Code" />
-          {current.github && <Link href={current.github} label="󰊤 Repo" />}
-        </Box>,
+        current.isWorktree && <Text key="worktree" dimColor>{`󰙅 ${current.root.split('/').at(-1)}`}</Text>,
+        ...listening.map(port => <Link key={String(port)} href={`http://localhost:${port}`} label={`󰖟 localhost:${port}`} />),
+        open && <Link key="pr" href={open.url} label="󰊤 PR ↗" />,
+        <Link key="code" href={vscodeUrl(current.root)} label="󰨞 Code" />,
+        current.github && <Link key="repo" href={current.github} label="󰊤 Repo" />,
       ],
     )
 
@@ -1009,9 +999,9 @@ export const register: Register = on => {
       'terminal',
       header('terminal', 'terminal', '󰆍', 'Terminal'),
       isOpen('terminal') && (
-        <Box columnGap={2} flexWrap="wrap">
-          <Button key="vertical" plain label="󰯌 Split V" onPress={() => void openSplit($, shell?.vertical, program, rexBackground)} />
-          <Button key="horizontal" plain label="󰯋 Split H" onPress={() => void openSplit($, shell?.horizontal, program, rexBackground)} />
+        <Box flexDirection="column">
+          <Button key="vertical" plain label="󰯌 Split vertically" onPress={() => void openSplit($, shell?.vertical, program, rexBackground)} />
+          <Button key="horizontal" plain label="󰯋 Split horizontally" onPress={() => void openSplit($, shell?.horizontal, program, rexBackground)} />
           {newTab && <Button key="new-tab" plain label="󰓩 New tab" onPress={() => void openTerminal($, newTab)} />}
         </Box>
       ),
