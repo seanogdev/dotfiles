@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { actions, age, cardWidth, inBatches, checkBar, countChecks, endLabels, endLaterCommand, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, parseReviews, parseSessions, settle, summaryKey, summaryPrompt, bullets, toggled, detailsQuery, parseDetails, terminal, toChanges } from './register'
+import { actions, age, inBatches, checkBar, countChecks, endLabels, endLaterCommand, githubUrl, orderPorts, parseColour, parseCwds, parseListeners, parsePr, parseReviews, parseSessions, settle, summaryKey, summaryPrompt, bullets, toggled, detailsQuery, parseDetails, terminal, toChanges } from './register'
 
 const PANE = {
   plugin: 'session-pane',
@@ -513,13 +513,6 @@ test('the skills shown follow the branch and the PR', () => {
   expect(keys({ ...worktree, isWorktree: false, isDefault: true })).toEqual(['ssimplify', 'sreview', 'sqa', 'sperf', 'sship', 'sfix', 'stidy'])
   expect(keys(worktree, 'OPEN')).toEqual(['ssimplify', 'sreview', 'sqa', 'sperf', 'sship', 'sfix', 'sconflict', 'stidy'])
   expect(keys(worktree, 'MERGED')).toEqual(['ssimplify', 'sreview', 'sqa', 'sperf', 'sship', 'sfix', 'stidy'])
-})
-
-test('the cards sit side by side as the pane widens', () => {
-  expect(cardWidth(40, 3)).toBe(40)
-  expect(cardWidth(80, 3)).toBe(39)
-  expect(cardWidth(120, 3)).toBe(38)
-  expect(cardWidth(200, 2)).toBe(99)
 })
 
 test('only a six-digit hex colour counts', () => {

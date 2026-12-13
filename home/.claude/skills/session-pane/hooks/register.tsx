@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { Hook, Register, VcsChange, VcsDiffFile } from 'claude-code'
+import type { Hook, Register, RenderChildren, VcsChange, VcsDiffFile } from 'claude-code'
 
 import type { Change, ChangeStatus, Checks, PanelId, Pr, Repo, Review, ReviewLists, ReviewScope, Session, SkillRun } from '../types'
 
@@ -87,13 +87,6 @@ const SINCE_LABEL = 'Since your review'
 const ABOUT_LABEL = 'Summary'
 const SUMMARY_SYSTEM =
   'You summarise a GitHub pull request for a reviewer. Write plain lines of at most 10 words each, with no bullet, label or other markdown. If the input has a "Since your last review" section, write two lines: first what changed since that review ("No code changes" when the section is empty), then what the PR is about. Otherwise write one line: what the PR is about. No preamble.'
-const CARD_MIN = 36
-const CARD_GAP = 2
-
-export const cardWidth = (bodyColumns: number, cards: number) => {
-  const across = Math.max(1, Math.min(cards, Math.floor((bodyColumns + CARD_GAP) / (CARD_MIN + CARD_GAP))))
-  return Math.floor((bodyColumns - CARD_GAP * (across - 1)) / across)
-}
 
 export const parseColour = (value: string | undefined) =>
   /^#[0-9a-f]{6}$/i.test(value?.trim() ?? '') ? value!.trim().toLowerCase() : undefined
@@ -805,12 +798,34 @@ export const register: Register = on => {
     // End session acts on the whole session, so it never goes to the viewed agent.
     const toAgent = (command: string) => (command === 'stidy' ? undefined : viewed)
     const isOpen = (panel: PanelId) => !folded.includes(panel)
-    const heading = (panel: PanelId, name: string, icon: string, title: string) => (
-      <Button key={`fold:${panel}`} plain label={`${isOpen(panel) ? 'Collapse' : 'Expand'} ${name}`} onPress={() => void togglePanel($, panel)}>
-        <Text dimColor>{isOpen(panel) ? '▾ ' : '▸ '}</Text>
-        <Text color={ACCENT}>{`${icon} `}</Text>
-        <Text bold>{title}</Text>
-      </Button>
+    const rule = '─'.repeat(Math.max(1, e.props.bodyColumns))
+    const header = (panel: PanelId, name: string, icon: string, title: string, extras?: RenderChildren, right?: RenderChildren) => (
+      <Box gap={1}>
+        <Button key={`fold:${panel}`} plain label={`${isOpen(panel) ? 'Collapse' : 'Expand'} ${name}`} onPress={() => void togglePanel($, panel)}>
+          <Text dimColor>{isOpen(panel) ? '▾ ' : '▸ '}</Text>
+          <Text color={ACCENT}>{`${icon} `}</Text>
+          <Text bold color={ACCENT}>{title}</Text>
+        </Button>
+        {extras}
+        <Box flexGrow={1} width={0}>
+          <Text color={BORDER} wrap="clip">{rule}</Text>
+        </Box>
+        {right}
+      </Box>
+    )
+    const section = (key: string, head: RenderChildren, body: RenderChildren) => (
+      <Box key={key} flexDirection="column">
+        {head}
+        {body && <Box flexDirection="column" paddingLeft={2}>{body}</Box>}
+      </Box>
+    )
+    const frame = (...sections: RenderChildren[]) => (
+      <Box overflowY="scroll" flexDirection="column">
+        {session}
+        <Box flexDirection="column" borderStyle="round" borderColor={BORDER} paddingX={1} rowGap={1}>
+          {sections}
+        </Box>
+      </Box>
     )
     const badge = parseColour(colour)
     const session = badge && name?.trim() && (
@@ -824,10 +839,11 @@ export const register: Register = on => {
     const self = background.find(session => session.isCurrent)
     const rexBackground = isRex(program, rexBin) ? self : undefined
     const shell = terminal(program, current?.root ?? '', rexBin, rexBackground ? undefined : rexBlock, configDir)
-    const others = background.length > 0 && (
-      <Box flexDirection="column" borderStyle="round" borderColor={BORDER} paddingX={1}>
-        {heading('sessions', 'sessions', '󰚩', `Sessions ${background.length}`)}
-        {isOpen('sessions') && background.slice(0, MAX_SESSIONS).map(other => {
+    const others = background.length > 0 && section(
+      'sessions',
+      header('sessions', 'sessions', '󰚩', `Sessions ${background.length}`),
+      isOpen('sessions') && [
+        ...background.slice(0, MAX_SESSIONS).map(other => {
           const state = sessionState(other.state)
           return (
             <Box key={other.id} gap={1}>
@@ -849,9 +865,9 @@ export const register: Register = on => {
               )}
             </Box>
           )
-        })}
-        {isOpen('sessions') && background.length > MAX_SESSIONS && <Text dimColor>{`+${background.length - MAX_SESSIONS} more`}</Text>}
-      </Box>
+        }),
+        background.length > MAX_SESSIONS && <Text key="more" dimColor>{`+${background.length - MAX_SESSIONS} more`}</Text>,
+      ],
     )
 
     const now = Date.now()
@@ -868,18 +884,21 @@ export const register: Register = on => {
         </Button>
       )
     }
-    const awaitingReview = !(lists.me?.length === 0 && lists.teams?.length === 0) && (
-      <Box flexDirection="column" borderStyle="round" borderColor={BORDER} paddingX={1}>
-        <Box justifyContent="space-between" gap={1}>
-          <Box gap={2}>
-            {heading('reviews', 'awaiting review', '󰈈', 'Awaiting review')}
-            {tab('me', 'Me')}
-            {tab('teams', 'Me + teams')}
-          </Box>
-          <Button key="refresh-reviews" plain label="↻ Refresh" onPress={() => void refreshReviews($)} />
-        </Box>
-        {isOpen('reviews') && (
-          <Box flexDirection="column">
+    const awaitingReview = !(lists.me?.length === 0 && lists.teams?.length === 0) && section(
+      'reviews',
+      header(
+        'reviews',
+        'awaiting review',
+        '󰈈',
+        'Awaiting review',
+        <Box gap={2}>
+          {tab('me', 'Me')}
+          {tab('teams', 'Me + teams')}
+        </Box>,
+        <Button key="refresh-reviews" plain label="↻ Refresh" onPress={() => void refreshReviews($)} />,
+      ),
+      isOpen('reviews') && (
+          <Box flexDirection="column" rowGap={1}>
             {!shown && <Text dimColor>Loading…</Text>}
             {shown?.length === 0 && <Text dimColor>Nothing waiting on you here.</Text>}
             {shown?.map(review => (
@@ -905,156 +924,140 @@ export const register: Register = on => {
               </Box>
             ))}
           </Box>
-        )}
-      </Box>
+      ),
     )
 
-    if (!current)
-      return (
-        <Box overflowY="scroll" flexDirection="column" rowGap={1}>
-          {session}
-          {others}
-          {awaitingReview}
-          <Text dimColor>Not in a git repository.</Text>
-        </Box>
-      )
+    if (!current) return frame(others, <Text key="no-repo" dimColor>Not in a git repository.</Text>, awaitingReview)
 
     const review = open && REVIEWS[open.review]
     const merge = open && MERGES[open.merge]
-    const width = cardWidth(e.props.bodyColumns, edited.length > 0 ? 3 : 2)
-    const inner = Math.max(1, width - 4)
+    const inner = Math.max(1, e.props.bodyColumns - 6)
     const counts = open ? [open.checks.passed, open.checks.failed, open.checks.pending].filter((n, i) => i === 0 || n > 0) : []
-    const bar = open ? checkBar(open.checks, Math.max(6, inner - counts.reduce((sum, n) => sum + String(n).length + 2, 0))) : []
+    const bar = open ? checkBar(open.checks, Math.min(BAR_WIDTH, Math.max(6, inner - counts.reduce((sum, n) => sum + String(n).length + 2, 0)))) : []
+    const totals = { added: edited.reduce((sum, change) => sum + change.added, 0), removed: edited.reduce((sum, change) => sum + change.removed, 0) }
 
-    return (
-      <Box overflowY="scroll" flexDirection="column" rowGap={1}>
-        {session}
-        {others}
-        <Box flexWrap="wrap" columnGap={CARD_GAP} rowGap={1}>
-          <Box width={width} flexDirection="column" borderStyle="round" borderColor={BORDER} paddingX={1}>
-            <Box justifyContent="space-between" gap={1}>
+    const branch = section(
+      'pr',
+      header(
+        'pr',
+        'pull request',
+        '󰊤',
+        open ? `#${open.number}` : 'Branch',
+        open ? <Text bold color="black" backgroundColor={stateColour(open.state)}>{` ${label(open.state)} `}</Text> : <Text dimColor>No PR for this branch.</Text>,
+        review && <Text color={review.colour}>{review.text}</Text>,
+      ),
+      isOpen('pr') && [
+        open && (
+          <Box key="pr" flexDirection="column">
+            <Text>{open.title}</Text>
+            {bar.length > 0 && (
               <Box gap={1}>
-                {heading('pr', 'pull request', '󰊤', open ? `#${open.number}` : 'Branch')}
-                {open && <Text bold color="black" backgroundColor={stateColour(open.state)}>{` ${label(open.state)} `}</Text>}
-                {!open && <Text dimColor>No PR for this branch.</Text>}
-              </Box>
-              {review && <Text color={review.colour}>{review.text}</Text>}
-            </Box>
-            {isOpen('pr') && (
-              <Box flexDirection="column">
-                {open && (
-                  <Box flexDirection="column">
-                    <Text>{open.title}</Text>
-                    {bar.length > 0 && (
-                      <Box gap={1}>
-                        <Box flexShrink={0}>
-                          {bar.map(part => (
-                            <Text key={part.colour} color={part.colour}>
-                              {'━'.repeat(part.cells)}
-                            </Text>
-                          ))}
-                        </Box>
-                        <Text color="green">{`✓${open.checks.passed}`}</Text>
-                        {open.checks.failed > 0 && <Text color="red">{`✗${open.checks.failed}`}</Text>}
-                        {open.checks.pending > 0 && <Text color="yellow">{`●${open.checks.pending}`}</Text>}
-                      </Box>
-                    )}
-                    {open.failing.slice(0, MAX_FAILING).map(name => (
-                      <Text key={name} color="red" wrap="truncate-end">{`  ✗ ${name}`}</Text>
-                    ))}
-                    <Box gap={1}>
-                      <Text color="green">{`+${open.additions}`}</Text>
-                      <Text color="red">{`−${open.deletions}`}</Text>
-                      <Text dimColor>{`· ${open.files} files`}</Text>
-                      {open.comments > 0 && <Text dimColor>{`· 󰍪 ${open.comments}`}</Text>}
-                    </Box>
-                    {merge && <Text color={merge.colour}>{`⇄ ${merge.text}`}</Text>}
-                  </Box>
-                )}
-                <Text dimColor>{'─'.repeat(inner)}</Text>
-                {(current.isWorktree || listening.length > 0) && (
-                  <Box columnGap={1} flexWrap="wrap">
-                    {current.isWorktree && <Text dimColor>{`󰙅 ${current.root.split('/').at(-1)}`}</Text>}
-                    {current.isWorktree && listening.length > 0 && <Text dimColor>·</Text>}
-                    {listening.length > 0 && <Text dimColor>󰖟</Text>}
-                    {listening.map(port => (
-                      <Link key={String(port)} href={`http://localhost:${port}`} label={`localhost:${port}`} />
-                    ))}
-                  </Box>
-                )}
-                <Box columnGap={2} flexWrap="wrap">
-                  {open && <Link href={open.url} label="󰊤 PR ↗" />}
-                  <Link href={vscodeUrl(current.root)} label="󰨞 Code" />
-                  {current.github && <Link href={current.github} label="󰊤 Repo" />}
-                </Box>
-                <Box columnGap={2} flexWrap="wrap">
-                  <Button key="vertical" plain label="󰯌 Split V" onPress={() => void openSplit($, shell?.vertical, program, rexBackground)} />
-                  <Button key="horizontal" plain label="󰯋 Split H" onPress={() => void openSplit($, shell?.horizontal, program, rexBackground)} />
-                </Box>
-              </Box>
-            )}
-          </Box>
-          {edited.length > 0 && (
-            <Box width={width} flexDirection="column" borderStyle="round" borderColor={BORDER} paddingX={1}>
-              <Box gap={2}>
-                {heading('changes', 'uncommitted changes', '󰊢', `${edited.length} uncommitted`)}
-                <Link href={vscodeUrl(current.root)}>
-                  <Text color="green">{`+${edited.reduce((sum, change) => sum + change.added, 0)}`}</Text>{' '}
-                  <Text color="red">{`−${edited.reduce((sum, change) => sum + change.removed, 0)}`}</Text>
-                </Link>
-              </Box>
-              {isOpen('changes') && edited.slice(0, MAX_CHANGES).map(change => (
-                <Box key={change.path} gap={1}>
-                  <Text bold color={statusColour(change.status)} dimColor={!statusColour(change.status)}>{change.status}</Text>
-                  <Box flexGrow={1} flexShrink={1}>
-                    <Button key={`diff:${change.path}`} label={change.path} onPress={() => void openDiff($, current.root, change)}>
-                      <Text wrap="truncate-start">{change.path}</Text>
-                    </Button>
-                  </Box>
-                  {change.added > 0 && <Text color="green">{`+${change.added}`}</Text>}
-                  {change.removed > 0 && <Text color="red">{`−${change.removed}`}</Text>}
-                </Box>
-              ))}
-              {isOpen('changes') && edited.length > MAX_CHANGES && <Text dimColor>{`+${edited.length - MAX_CHANGES} more`}</Text>}
-            </Box>
-          )}
-          <Box width={width} flexDirection="column" borderStyle="round" borderColor={BORDER} paddingX={1}>
-            <Box gap={1}>
-              {heading('skills', 'skills', '󰒓', 'Skills')}
-              {viewed && <Text dimColor wrap="truncate-end">{`→ ${viewedName}`}</Text>}
-            </Box>
-            {isOpen('skills') && (
-              <Box flexDirection="column">
-                {actions(current, open)
-                  .filter(action => action.command !== 'stidy' || self)
-                  .map(action => ({ ...action, ...(action.command === 'stidy' ? endLabels(current) : {}) }))
-                  .map(action =>
-                  runs[action.command] && !toAgent(action.command) ? (
-                    <Text key={action.command} dimColor wrap="truncate-end">
-                      {action.busy}
+                <Box flexShrink={0}>
+                  {bar.map(part => (
+                    <Text key={part.colour} color={part.colour}>
+                      {'━'.repeat(part.cells)}
                     </Text>
-                  ) : (
-                    <Button
-                      key={action.command}
-                      plain
-                      label={action.label}
-                      onPress={() => {
-                        const agentId = toAgent(action.command)
-                        if (agentId) void sendSkill($, agentId, viewedName, action.command)
-                        else if (action.command === 'stidy' && self) void endCurrentSession($, self, current)
-                        else void runSkill($, action.command)
-                      }}
-                    >
-                      <Text wrap="truncate-end">{action.label}</Text>
-                    </Button>
-                  ),
-                )}
+                  ))}
+                </Box>
+                <Text color="green">{`✓${open.checks.passed}`}</Text>
+                {open.checks.failed > 0 && <Text color="red">{`✗${open.checks.failed}`}</Text>}
+                {open.checks.pending > 0 && <Text color="yellow">{`●${open.checks.pending}`}</Text>}
               </Box>
             )}
+            {open.failing.slice(0, MAX_FAILING).map(name => (
+              <Text key={name} color="red" wrap="truncate-end">{`  ✗ ${name}`}</Text>
+            ))}
+            <Box gap={1}>
+              <Text color="green">{`+${open.additions}`}</Text>
+              <Text color="red">{`−${open.deletions}`}</Text>
+              <Text dimColor>{`· ${open.files} files`}</Text>
+              {open.comments > 0 && <Text dimColor>{`· 󰍪 ${open.comments}`}</Text>}
+              {merge && <Text color={merge.colour}>{`· ⇄ ${merge.text}`}</Text>}
+            </Box>
           </Box>
-        </Box>
-        {awaitingReview}
-      </Box>
+        ),
+        (current.isWorktree || listening.length > 0) && (
+          <Box key="where" columnGap={1} flexWrap="wrap">
+            {current.isWorktree && <Text dimColor>{`󰙅 ${current.root.split('/').at(-1)}`}</Text>}
+            {current.isWorktree && listening.length > 0 && <Text dimColor>·</Text>}
+            {listening.length > 0 && <Text dimColor>󰖟</Text>}
+            {listening.map(port => (
+              <Link key={String(port)} href={`http://localhost:${port}`} label={`localhost:${port}`} />
+            ))}
+          </Box>
+        ),
+        <Box key="links" columnGap={2} flexWrap="wrap">
+          {open && <Link href={open.url} label="󰊤 PR ↗" />}
+          <Link href={vscodeUrl(current.root)} label="󰨞 Code" />
+          {current.github && <Link href={current.github} label="󰊤 Repo" />}
+          <Button key="vertical" plain label="󰯌 Split V" onPress={() => void openSplit($, shell?.vertical, program, rexBackground)} />
+          <Button key="horizontal" plain label="󰯋 Split H" onPress={() => void openSplit($, shell?.horizontal, program, rexBackground)} />
+        </Box>,
+      ],
     )
+
+    const uncommitted = edited.length > 0 && section(
+      'changes',
+      header(
+        'changes',
+        'uncommitted changes',
+        '󰊢',
+        `${edited.length} uncommitted`,
+        <Link href={vscodeUrl(current.root)}>
+          <Text color="green">{`+${totals.added}`}</Text>{' '}
+          <Text color="red">{`−${totals.removed}`}</Text>
+        </Link>,
+      ),
+      isOpen('changes') && [
+        ...edited.slice(0, MAX_CHANGES).map(change => (
+          <Box key={change.path} gap={1}>
+            <Text bold color={statusColour(change.status)} dimColor={!statusColour(change.status)}>{change.status}</Text>
+            <Box flexGrow={1} flexShrink={1}>
+              <Button key={`diff:${change.path}`} label={change.path} onPress={() => void openDiff($, current.root, change)}>
+                <Text wrap="truncate-start">{change.path}</Text>
+              </Button>
+            </Box>
+            {change.added > 0 && <Text color="green">{`+${change.added}`}</Text>}
+            {change.removed > 0 && <Text color="red">{`−${change.removed}`}</Text>}
+          </Box>
+        )),
+        edited.length > MAX_CHANGES && <Text key="more" dimColor>{`+${edited.length - MAX_CHANGES} more`}</Text>,
+      ],
+    )
+
+    const skillList = section(
+      'skills',
+      header('skills', 'skills', '󰒓', 'Skills', viewed && <Text dimColor wrap="truncate-end">{`→ ${viewedName}`}</Text>),
+      isOpen('skills') && (
+        <Box columnGap={3} flexWrap="wrap">
+          {actions(current, open)
+            .filter(action => action.command !== 'stidy' || self)
+            .map(action => ({ ...action, ...(action.command === 'stidy' ? endLabels(current) : {}) }))
+            .map(action =>
+              runs[action.command] && !toAgent(action.command) ? (
+                <Text key={action.command} dimColor wrap="truncate-end">
+                  {action.busy}
+                </Text>
+              ) : (
+                <Button
+                  key={action.command}
+                  plain
+                  label={action.label}
+                  onPress={() => {
+                    const agentId = toAgent(action.command)
+                    if (agentId) void sendSkill($, agentId, viewedName, action.command)
+                    else if (action.command === 'stidy' && self) void endCurrentSession($, self, current)
+                    else void runSkill($, action.command)
+                  }}
+                >
+                  <Text wrap="truncate-end">{action.label}</Text>
+                </Button>
+              ),
+            )}
+        </Box>
+      ),
+    )
+
+    return frame(others, branch, uncommitted, skillList, awaitingReview)
   })
 }
