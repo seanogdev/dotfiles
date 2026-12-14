@@ -149,6 +149,15 @@
       "updatedAt": "2026-12-07T10:45:19Z",
       "pinnedRef": "main"
     },
+    "sbuild": {
+      "source": "seanogdev/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/seanogdev/skills.git",
+      "skillPath": "skills/sbuild/SKILL.md",
+      "skillFolderHash": "84490376d188392e69db0a896065e2921a936887",
+      "installedAt": "2026-12-14T13:10:44Z",
+      "updatedAt": "2026-12-14T13:10:44Z"
+    },
     "sconflict": {
       "source": "seanogdev/skills",
       "sourceType": "github",
