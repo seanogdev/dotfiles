@@ -247,15 +247,6 @@
       "skillFolderHash": "eee36f51b66a40367b756ea96137108398fcc845",
       "installedAt": "2026-12-12T17:19:57Z",
       "updatedAt": "2026-12-13T15:33:28Z"
-    },
-    "update-sfix": {
-      "source": "seanogdev/skills",
-      "sourceType": "github",
-      "sourceUrl": "https://github.com/seanogdev/skills.git",
-      "skillPath": ".claude/skills/update-sfix/SKILL.md",
-      "skillFolderHash": "05cd3814e32f97df90762c526ff29eaef002983d",
-      "installedAt": "2026-12-12T17:20:07Z",
-      "updatedAt": "2026-12-13T15:00:00Z"
     }
   }
 }
