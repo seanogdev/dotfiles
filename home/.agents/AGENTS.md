@@ -6,7 +6,7 @@
 - Start a subagent with the Agent tool only when I ask for one, or when a skill or project AGENTS.md says to.
 - When you remove something, remove it fully, with no comment or note that it is gone.
 - PR bodies, commit messages and PR or issue comments describe only the change. Leave out side quests, such as a local setup problem, a dead end or a detour.
-- To add an image or video with `gh pr create`, `gh pr edit` or `gh pr comment`, pass `--attach '<file>#<alt text>'`. A `![alt text](./file.png)` reference in the body becomes the uploaded file.
+- To add an image or video with `gh pr create`, `gh pr edit` or `gh pr comment`, pass `--attach '<file>#<alt text>'`, and put a `![alt text](./file.png)` reference where the image belongs, with the path relative to the body file's folder. gh swaps that reference for the upload and appends an attachment with no matching reference to the end.
 - Code mode puts stderr into `.text()` and `.stdout`, so end a command with `2>/dev/null` when you parse, save or write back its output.
 - While a background task that takes more than a few minutes runs, read its output and give me progress each time you check: step N of M, time elapsed and time left. Check that it still advances (log growth, CPU). This rule is my request for progress.
 - When you write or edit a project `AGENTS.md`, add only what the repo cannot show: unwritten conventions, reasons for choices, gotchas.
