@@ -245,6 +245,15 @@
       "skillFolderHash": "eee36f51b66a40367b756ea96137108398fcc845",
       "installedAt": "2026-12-12T17:19:57Z",
       "updatedAt": "2026-12-15T19:17:51Z"
+    },
+    "ui-demo": {
+      "source": "vercel/eve",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/vercel/eve.git",
+      "skillPath": "apps/templates/eve-board-factory-template/agent/skills/ui-demo/SKILL.md",
+      "skillFolderHash": "b32c5141492992d4949ca5a7ce1d3cb1dc9ed043",
+      "installedAt": "2026-12-17T11:08:26Z",
+      "updatedAt": "2026-12-17T11:08:26Z"
     }
   }
 }
