@@ -156,6 +156,15 @@
       "installedAt": "2026-12-12T17:20:01Z",
       "updatedAt": "2026-12-15T19:32:25Z"
     },
+    "sdemo": {
+      "source": "seanogdev/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/seanogdev/skills.git",
+      "skillPath": "skills/sdemo/SKILL.md",
+      "skillFolderHash": "967e171e6f2af06a2ded31227445684a38d7c0d2",
+      "installedAt": "2026-12-17T14:04:08Z",
+      "updatedAt": "2026-12-17T14:04:08Z"
+    },
     "security-audit": {
       "source": "cloudflare/security-audit-skill",
       "sourceType": "github",
