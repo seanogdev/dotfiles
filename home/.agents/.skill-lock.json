@@ -228,6 +228,15 @@
       "installedAt": "2026-12-12T14:57:44Z",
       "updatedAt": "2026-12-17T17:14:06Z"
     },
+    "srisk": {
+      "source": "seanogdev/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/seanogdev/skills.git",
+      "skillPath": "skills/srisk/SKILL.md",
+      "skillFolderHash": "f11d5ce801f3e136fa3f37dd540da8f897b902e7",
+      "installedAt": "2026-12-17T17:38:52Z",
+      "updatedAt": "2026-12-17T17:38:52Z"
+    },
     "sship": {
       "source": "seanogdev/skills",
       "sourceType": "github",
