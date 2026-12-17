@@ -134,9 +134,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/seanogdev/skills.git",
       "skillPath": "skills/sbuild/SKILL.md",
-      "skillFolderHash": "743e974685229a7e15eebcd7e456625e968589de",
+      "skillFolderHash": "0ffe6194da30a2b1c36244b463723e08d608bdbc",
       "installedAt": "2026-12-14T13:10:44Z",
-      "updatedAt": "2026-12-15T21:24:36Z"
+      "updatedAt": "2026-12-17T17:13:32Z"
     },
     "sconflict": {
       "source": "seanogdev/skills",
@@ -170,9 +170,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/cloudflare/security-audit-skill.git",
       "skillPath": "skills/security-audit/SKILL.md",
-      "skillFolderHash": "c84851562c857e20cfa80ed59bf5f5f10e336119",
+      "skillFolderHash": "bf3bd9717224b862e74f370be9d34b163c6e3d67",
       "installedAt": "2026-12-10T16:31:54Z",
-      "updatedAt": "2026-12-15T19:17:17Z"
+      "updatedAt": "2026-12-17T17:14:02Z"
     },
     "sfix": {
       "source": "seanogdev/skills",
@@ -224,18 +224,18 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/seanogdev/skills.git",
       "skillPath": "skills/sreview/SKILL.md",
-      "skillFolderHash": "e5ab6e7d40f5660762f3297805d3e69bdf6d566e",
+      "skillFolderHash": "8f7b065d405099fec35c01c4cbac3ffb128c8a8f",
       "installedAt": "2026-12-12T14:57:44Z",
-      "updatedAt": "2026-12-15T21:42:50Z"
+      "updatedAt": "2026-12-17T17:14:06Z"
     },
     "sship": {
       "source": "seanogdev/skills",
       "sourceType": "github",
       "sourceUrl": "https://github.com/seanogdev/skills.git",
       "skillPath": "skills/sship/SKILL.md",
-      "skillFolderHash": "afd8c056c0363e6fbd4e4cead4e2575643e3fb9b",
+      "skillFolderHash": "456814e7f3aa51ca8450b8224c43eccb566789fc",
       "installedAt": "2026-12-12T14:07:15Z",
-      "updatedAt": "2026-12-15T21:42:51Z"
+      "updatedAt": "2026-12-17T17:14:08Z"
     },
     "ssimplify": {
       "source": "seanogdev/skills",
