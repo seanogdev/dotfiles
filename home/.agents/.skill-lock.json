@@ -179,9 +179,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/seanogdev/skills.git",
       "skillPath": "skills/sfix/SKILL.md",
-      "skillFolderHash": "d45b34ac1c3b3e8a4aeab84f38598e4e93aa831c",
+      "skillFolderHash": "a0d5eb1183a0b2d84b75227172f19099c5df8453",
       "installedAt": "2026-12-12T17:19:38Z",
-      "updatedAt": "2026-12-22T22:53:17Z"
+      "updatedAt": "2026-12-22T22:55:58Z"
     },
     "sperf": {
       "source": "seanogdev/skills",
@@ -206,9 +206,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/seanogdev/skills.git",
       "skillPath": "skills/spr/SKILL.md",
-      "skillFolderHash": "7ccdc7ec5218fde086d1734fdc8f3bd9c3e29de1",
+      "skillFolderHash": "1d996d08089a560f4d19b50f2c1ecd74fa661251",
       "installedAt": "2026-12-15T19:13:51Z",
-      "updatedAt": "2026-12-22T22:53:18Z"
+      "updatedAt": "2026-12-22T22:55:58Z"
     },
     "sqa": {
       "source": "seanogdev/skills",
@@ -233,9 +233,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/seanogdev/skills.git",
       "skillPath": "skills/sship/SKILL.md",
-      "skillFolderHash": "d5c959b91ab5d766e2a5d7aadaf7be680043d01c",
+      "skillFolderHash": "da73268f4e1e44b064f7ac04b9c0fc429d79ef16",
       "installedAt": "2026-12-12T14:07:15Z",
-      "updatedAt": "2026-12-22T22:53:20Z"
+      "updatedAt": "2026-12-22T22:55:59Z"
     },
     "ssimplify": {
       "source": "seanogdev/skills",
@@ -251,9 +251,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/seanogdev/skills.git",
       "skillPath": "skills/stidy/SKILL.md",
-      "skillFolderHash": "d1a1e7ec0f11fb5a32cf25363ea741eabb33c0cb",
+      "skillFolderHash": "2c097903d518eaf5b759402ed8a83996e6328936",
       "installedAt": "2026-12-12T17:19:57Z",
-      "updatedAt": "2026-12-22T22:49:21Z"
+      "updatedAt": "2026-12-22T22:56:00Z"
     },
     "ui-demo": {
       "source": "vercel/eve",
