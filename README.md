@@ -1,6 +1,6 @@
 # Dotfiles 🏠
 
-My macOS setup in one repo: Homebrew packages, Fish, Starship, Git and agent config, symlinked into `$HOME` with GNU Stow and kept in sync across machines.
+My macOS setup, which also runs on a Linux server, in one repo: Homebrew packages, Fish, Starship, Git and agent config, symlinked into `$HOME` with GNU Stow and kept in sync across machines.
 
 ```mermaid
 flowchart LR
@@ -78,7 +78,7 @@ A new machine goes left to right: `setup.sh` does the middle step in one go, the
 
 Only `home/` is stowed, and it mirrors `$HOME`: `home/.config/git/config` becomes `~/.config/git/config`. Everything else (`scripts/`, docs, license) stays in the repo.
 
-Private skills live in a separate private repo, cloned to `~/projects/personal/dotfiles-private`, and `stow-private` links them. Keys are in neither repo.
+Private skills live outside this repo, and `stow-private` links them. Keys aren't in this repo either.
 
 ## 🚀 Setting up a new machine
 
@@ -113,12 +113,13 @@ cd ~/projects/personal/dotfiles
 **3. Bring in what the repo doesn't hold**
 
 ```fish
-git clone https://github.com/seanogdev/dotfiles-private.git ~/projects/personal/dotfiles-private
 stow-private     # private skills
 skills-restore   # the skills in ~/.agents/.skill-lock.json
 ```
 
-The private repo needs `gh auth login` first.
+`stow-private` needs the private files at `$PRIVATE_DOTFILES_DIR` first.
+
+On Linux, install Homebrew, then follow the same steps. `setup.sh` installs only the command line packages, and skips the Docker config, fonts and the shell change.
 
 ## 🔄 Pulling changes
 
