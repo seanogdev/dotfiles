@@ -1,16 +1,16 @@
 function stow-prune --description "List or delete broken symlinks left by removed dotfiles"
     if contains -- -h $argv; or contains -- --help $argv
         echo "usage: stow-prune [--delete]"
-        echo "Lists broken symlinks in \$HOME that point into \$DOTFILES_DIR, \$ICLOUD_MIRROR_DIR or ~/.agents."
+        echo "Lists broken symlinks in \$HOME that point into \$DOTFILES_DIR, \$PRIVATE_DOTFILES_DIR or ~/.agents."
         echo "--delete removes them. Broken links that point anywhere else belong to other tools: they are listed, never deleted."
         return 0
     end
     set -l delete (contains -- --delete $argv; and echo 1)
-    set -l owned $DOTFILES_DIR $ICLOUD_MIRROR_DIR $HOME/.agents
+    set -l owned $DOTFILES_DIR $PRIVATE_DOTFILES_DIR $HOME/.agents
 
     # Only the folders a package stows into: a scan of all of $HOME sets off macOS privacy prompts.
     set -l roots
-    for package in $DOTFILES_DIR/home $ICLOUD_MIRROR_DIR
+    for package in $DOTFILES_DIR/home $PRIVATE_DOTFILES_DIR/home
         for name in (path filter -d $package/.* $package/* | path basename)
             test -d $HOME/$name; and not test -L $HOME/$name; and set -a roots $HOME/$name
         end
