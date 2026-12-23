@@ -1,3 +1,7 @@
-set -gx PNPM_HOME "$HOME/Library/pnpm"
+if test (uname) = Darwin
+    set -gx PNPM_HOME "$HOME/Library/pnpm"
+else
+    set -gx PNPM_HOME "$HOME/.local/share/pnpm"
+end
 fish_add_path $PNPM_HOME
 fish_add_path --move --path $PNPM_HOME/bin

@@ -5,5 +5,7 @@ alias ..='cd ..'
 alias ...='cd ../..'
 alias ....='cd ../../..'
 
-alias ssh='ghostty +ssh --'
+if type -q ghostty
+    alias ssh='ghostty +ssh --'
+end
 
