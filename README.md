@@ -19,7 +19,7 @@ flowchart LR
   end
   subgraph PRIVATE[" PRIVATE "]
     direction TB
-    icloud(["🔒 stow-icloud"])
+    private(["🔒 stow-private"])
   end
   subgraph SKILLS[" SKILLS "]
     direction TB
@@ -34,7 +34,7 @@ flowchart LR
   class stow,bundle,node,fonts,shell setup
   style SETUP fill:#0ea5e914,stroke:#0ea5e9,stroke-width:2px,stroke-dasharray:6 4,color:#0ea5e9,font-weight:bold
   classDef private fill:#10b981,stroke:#10b981,color:#fff,font-weight:bold
-  class icloud private
+  class private private
   style PRIVATE fill:#10b98114,stroke:#10b981,stroke-width:2px,stroke-dasharray:6 4,color:#10b981,font-weight:bold
   classDef skills fill:#d97706,stroke:#d97706,color:#fff,font-weight:bold
   class restore skills
@@ -47,7 +47,7 @@ flowchart LR
   click node href "https://github.com/seanogdev/dotfiles/blob/main/scripts/setup.sh" "setup.sh" _blank
   click fonts href "https://github.com/seanogdev/dotfiles/blob/main/scripts/install-fonts.sh" "install-fonts.sh" _blank
   click shell href "https://github.com/seanogdev/dotfiles/blob/main/scripts/setup.sh" "setup.sh" _blank
-  click icloud href "https://github.com/seanogdev/dotfiles/blob/main/home/.config/fish/functions/stow-icloud.fish" "stow-icloud" _blank
+  click private href "https://github.com/seanogdev/dotfiles/blob/main/home/.config/fish/functions/stow-private.fish" "stow-private" _blank
   click restore href "https://github.com/seanogdev/dotfiles/blob/main/home/.config/fish/functions/skills-restore.fish" "skills-restore" _blank
 ```
 
@@ -78,7 +78,7 @@ A new machine goes left to right: `setup.sh` does the middle step in one go, the
 
 Only `home/` is stowed, and it mirrors `$HOME`: `home/.config/git/config` becomes `~/.config/git/config`. Everything else (`scripts/`, docs, license) stays in the repo.
 
-Private files, such as keys, live in an iCloud Drive folder instead. `stow-icloud` copies that folder to a local mirror and stows the mirror, so the links in `$HOME` never point inside iCloud Drive.
+Private skills live in a separate private repo, cloned to `~/projects/personal/dotfiles-private`, and `stow-private` links them. Keys are in neither repo.
 
 ## 🚀 Setting up a new machine
 
@@ -113,11 +113,12 @@ cd ~/projects/personal/dotfiles
 **3. Bring in what the repo doesn't hold**
 
 ```fish
-stow-icloud      # private files and skills from the iCloud Store
+git clone https://github.com/seanogdev/dotfiles-private.git ~/projects/personal/dotfiles-private
+stow-private     # private skills
 skills-restore   # the skills in ~/.agents/.skill-lock.json
 ```
 
-The iCloud Store is `~/Library/Mobile Documents/com~apple~CloudDocs/Code/dotfiles/`.
+The private repo needs `gh auth login` first.
 
 ## 🔄 Pulling changes
 

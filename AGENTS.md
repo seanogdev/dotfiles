@@ -34,12 +34,10 @@ brew bundle install --global  # Install from .Brewfile
 
 Only `home/` is stowed. Its contents mirror `$HOME`: `home/.config/git/config` becomes `~/.config/git/config`. Everything outside `home/` stays in the repo: `scripts/` (setup and font install), `README.md`, `AGENTS.md`, `GLOSSARY.md`, `LICENSE`, `.editorconfig`. To link a new file, put it under `home/` at its `$HOME` path, then run `stow-local`.
 
-### iCloud Integration
+### Private files
 
-- Fonts copied from `$HOME/Library/Mobile Documents/com~apple~CloudDocs/Code/dotfiles/fonts/`
-- Sensitive Fish functions are mirrored from iCloud to `$ICLOUD_MIRROR_DIR` (`~/.local/share/dotfiles-icloud-mirror`, outside the iCloud container), then stowed from there. This keeps `~/.config/fish/conf.d/claude-accounts.fish` and friends symlinked to a stable local path, not a live path inside `Mobile Documents`, so macOS stops re-prompting for permission on every iCloud sync event. Edit these files in iCloud Drive, then run `stow-icloud` to pull them into the mirror.
-- Private skills live in the iCloud Store at `.agents/skills/<name>/`. `stow-icloud` stows them into `~/.agents/skills/`, so every agent sees them, and links `~/.claude/skills/<name>` to `../../.agents/skills/<name>`. Edit a private skill in the iCloud Store, never through `~/.agents/skills/` or `~/.claude/skills/`: the mirror is read-only between pulls.
-- `stow-icloud` waits up to 60 seconds for iCloud to download every file before it pulls, so the mirror never copies a placeholder.
+- Private skills live in `seanogdev/dotfiles-private`, cloned to `$PRIVATE_DOTFILES_DIR`. `stow-private` stows them into `~/.agents/skills/`, so every agent sees them, and links `~/.claude/skills/<name>` to `../../.agents/skills/<name>`. Neither repo holds credentials.
+- Fonts are the only files that come from iCloud: `$HOME/Library/Mobile Documents/com~apple~CloudDocs/Code/dotfiles/fonts/`.
 
 ### Skills
 
@@ -63,6 +61,6 @@ update-mac
 
 ## Gotchas
 
-- **API keys live in the login keychain, not in iCloud or the repo.** `keychain-set <NAME>` stores one. `conf.d/keychain.fish` exports only the names it lists, so add the name there too.
+- **API keys live in the login keychain, not in iCloud or a repo.** `keychain-set <NAME>` stores one. `conf.d/keychain.fish` exports only the names it lists, so add the name there too.
 - **`.agents`/`AGENTS.md` is canonical for instructions, `.claude`/`CLAUDE.md` are symlinks to it**: `home/.claude/AGENTS.md -> ../.agents/AGENTS.md`. Stow projects both trees to `~/.agents/` and `~/.claude/`. Add new content under `home/.agents/`, then symlink it from `home/.claude/`.
 - **The two personal skills are canonical at `home/.agents/skills/<name>/SKILL.md`**, the agentskills.io convention. `home/.claude/skills/<name>` is a symlink to `../../.agents/skills/<name>`, matching how `gh skill`-managed skills are laid out.

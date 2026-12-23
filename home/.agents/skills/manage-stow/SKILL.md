@@ -4,7 +4,7 @@ description: Symlink new or changed dotfiles into $HOME with GNU Stow, and resol
 license: MIT
 ---
 
-After you add or modify a file, symlink the dotfiles with `stow-local` (or `stow-icloud`, `stow-all`). Each takes `--help`.
+After you add or modify a file, symlink the dotfiles with `stow-local` (or `stow-private`, `stow-all`). Each takes `--help`.
 
 ## Gotchas
 
