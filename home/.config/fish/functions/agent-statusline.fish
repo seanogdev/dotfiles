@@ -1,4 +1,4 @@
-#!/opt/homebrew/bin/fish
+#!/usr/bin/env fish
 
 function agent-statusline -a harness
     test -z "$harness"; and set harness claude

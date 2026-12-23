@@ -1,4 +1,4 @@
 function update-mac --description="Update macOS and brew"
-    softwareupdate -i -a
+    command -q softwareupdate; and softwareupdate -i -a
     bubu
 end

@@ -1,6 +1,5 @@
 [core]
 	excludesfile = ~/.gitignore_global
-	editor = code --wait
 	ignorecase = false
 [user]
 	email = 1761115+seanogdev@users.noreply.github.com
@@ -28,7 +27,7 @@
 	required = true
 [credential "https://github.com"]
 	helper = 
-	helper = !/opt/homebrew/bin/gh auth git-credential
+	helper = "!PATH=\"$PATH:/opt/homebrew/bin:/home/linuxbrew/.linuxbrew/bin\" gh auth git-credential"
 [credential "https://gist.github.com"]
 	helper = 
-	helper = !/opt/homebrew/bin/gh auth git-credential
+	helper = "!PATH=\"$PATH:/opt/homebrew/bin:/home/linuxbrew/.linuxbrew/bin\" gh auth git-credential"
