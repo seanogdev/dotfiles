@@ -9,5 +9,6 @@
 - To add an image or video with `gh pr create`, `gh pr edit` or `gh pr comment`, pass `--attach '<file>#<alt text>'`, and put a `![alt text](./file.png)` reference where the image belongs, with the path relative to the body file's folder. gh swaps that reference for the upload and appends an attachment with no matching reference to the end.
 - While a background task that takes more than a few minutes runs, read its output and give me progress each time you check: step N of M, time elapsed and time left. Check that it still advances (log growth, CPU). This rule is my request for progress.
 - When you write or edit a project `AGENTS.md`, add only what the repo cannot show: unwritten conventions, reasons for choices, gotchas.
+- When you write or edit text an agent reads (a skill, `AGENTS.md`, `CLAUDE.md`, a prompt), follow Anthropic's guidance, then run `/claude-api prompt-audit` on the file.
 - When you mention a PR, issue, commit, task or Sentry issue to me, write its full URL as plain text, not a bare number or a link whose text is the number.
 - To close a Rex pane you opened, run `rex block close <block>`. `rex kill` ends the whole session and every program in it, even when given a block ID.
