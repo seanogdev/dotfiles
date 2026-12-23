@@ -36,9 +36,13 @@ info "Installing stow"
 
 brew install stow
 
+skip=()
+# The Docker config uses the macOS keychain.
+[ "$(uname)" = Darwin ] || skip=(--ignore='\.docker')
+
 info "Linking dotfiles with stow"
 
-stow -d "$HOME/projects/personal/dotfiles" -t "$HOME" --no-folding --adopt home
+stow -d "$HOME/projects/personal/dotfiles" -t "$HOME" --no-folding --adopt "${skip[@]}" home
 
 # --adopt moved any existing file in $HOME over the repo's copy. Stop before it can be committed.
 if ! git diff --quiet -- home; then
@@ -53,7 +57,7 @@ fi
 info "Removing the delegate-context hooks"
 
 settings="$HOME/.claude/settings.json"
-if [ -f "$settings" ] && command -v jq &> /dev/null && jq -e '.hooks' "$settings" > /dev/null 2>&1; then
+if [ "$(uname)" = Darwin ] && [ -f "$settings" ] && command -v jq &> /dev/null && jq -e '.hooks' "$settings" > /dev/null 2>&1; then
   cp "$settings" "$settings.bak"
   jq 'del(.hooks)' "$settings" > "$settings.tmp" && mv "$settings.tmp" "$settings"
   info "Removed hooks from $settings, backup at $settings.bak"
@@ -62,6 +66,27 @@ fi
 rm -rf "$HOME/.claude/skills/delegate-context" "$HOME/.agents/skills/delegate-context"
 rm -f "$HOME/.claude/agents/bulk-reader.md" "$HOME/.claude/agents/code-writer.md" \
       "$HOME/.agents/agents/bulk-reader.md" "$HOME/.agents/agents/code-writer.md"
+
+if [ "$(uname)" != Darwin ]; then
+  info "Installing the command line packages from the Brewfile..."
+
+  # Only formulae and Go tools. These ones are Mac-only, or the distro provides Docker.
+  grep -E '^(brew|go) ' home/.Brewfile |
+    grep -vE '"(colima|docker|docker-compose|docker-credential-helper|mas|mole|swift-format|swiftlint)"' |
+    brew bundle install --file=-
+
+  info "Installing fish plugins"
+
+  fish -c 'fisher update'
+
+  info "Installing a global Node with pnpm"
+
+  PNPM_HOME="$HOME/.local/share/pnpm" PATH="$HOME/.local/share/pnpm/bin:$PATH" pnpm runtime set node lts -g
+
+  success "All installed!"
+  echo ''
+  exit 0
+fi
 
 info "Installing Brewfile packages..."
 
