@@ -5,9 +5,10 @@
 - When I ask for a new or background session, run `claude --bg -n <name> '<brief>'` from the repo. If the work needs its own branch, add `-w <name>` so it starts in a worktree.
 - Start a subagent with the Agent tool only when I ask for one, or when a skill or project AGENTS.md says to.
 - When you remove something, remove it fully, with no comment or note that it is gone.
+- Put a small fix, or an addition I ask for while a PR is open, in that PR. Suggest a separate one only when it is large or needs its own review or release.
 - PR bodies, commit messages and PR or issue comments describe only the change. Leave out side quests, such as a local setup problem, a dead end or a detour.
 - To add an image or video with `gh pr create`, `gh pr edit` or `gh pr comment`, pass `--attach '<file>#<alt text>'`, and put a `![alt text](./file.png)` reference where the image belongs, with the path relative to the body file's folder. gh swaps that reference for the upload and appends an attachment with no matching reference to the end.
-- While a background task that takes more than a few minutes runs, read its output and give me progress each time you check: step N of M, time elapsed and time left. Check that it still advances (log growth, CPU). This rule is my request for progress.
+- While a background task that takes more than a few minutes runs, read its output and give me progress each time you check: step N of M, time elapsed and time left. Check that it still advances (log growth, CPU). This rule is my request for progress. Set a timer that wakes you about every 5 minutes, and keep it while subagents run too. A subagent stops or waits for its own background tasks before it reports.
 - When you write or edit a project `AGENTS.md`, add only what the repo cannot show: unwritten conventions, reasons for choices, gotchas.
 - When you write or edit text an agent reads (a skill, `AGENTS.md`, `CLAUDE.md`, a prompt), follow Anthropic's guidance, then run `/claude-api prompt-audit` on the file.
 - When you mention a PR, issue, commit, task or Sentry issue to me, write its full URL as plain text, not a bare number or a link whose text is the number.
