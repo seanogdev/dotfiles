@@ -10,3 +10,4 @@
 - While a background task that takes more than a few minutes runs, read its output and give me progress each time you check: step N of M, time elapsed and time left. Check that it still advances (log growth, CPU). This rule is my request for progress.
 - When you write or edit a project `AGENTS.md`, add only what the repo cannot show: unwritten conventions, reasons for choices, gotchas.
 - When you mention a PR, issue, commit, task or Sentry issue to me, write its full URL as plain text, not a bare number or a link whose text is the number.
+- To close a Rex pane you opened, run `rex block close <block>`. `rex kill` ends the whole session and every program in it, even when given a block ID.
