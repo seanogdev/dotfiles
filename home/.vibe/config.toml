@@ -1,5 +1,6 @@
 theme = "auto"
 default_approval_policy = "smart-approve"
+include_commit_signature = false
 
 [tools.bash]
 allowlist_extra = [
