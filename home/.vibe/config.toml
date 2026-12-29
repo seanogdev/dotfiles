@@ -1,0 +1,7 @@
+theme = "auto"
+default_approval_policy = "smart-approve"
+
+[tools.bash]
+allowlist_extra = [
+    "vibe-path:exact:/Users/seanogrady/.agents/skills",
+]
