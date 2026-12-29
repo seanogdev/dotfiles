@@ -50,23 +50,6 @@ if ! git diff --quiet -- home; then
   fail "Adopted files differ from the repo. Review them with 'git diff', run 'git restore home' to keep the repo's versions, then run setup again."
 fi
 
-# TEMPORARY (2026-09-16): the delegate-context skill and its PreToolUse hooks are
-# gone from the repo. A machine that has not run this yet still has hooks in
-# ~/.claude/settings.json pointing at the deleted scripts, which fails every Read
-# and Bash call. Delete this block once every machine has run setup.sh.
-info "Removing the delegate-context hooks"
-
-settings="$HOME/.claude/settings.json"
-if [ "$(uname)" = Darwin ] && [ -f "$settings" ] && command -v jq &> /dev/null && jq -e '.hooks' "$settings" > /dev/null 2>&1; then
-  cp "$settings" "$settings.bak"
-  jq 'del(.hooks)' "$settings" > "$settings.tmp" && mv "$settings.tmp" "$settings"
-  info "Removed hooks from $settings, backup at $settings.bak"
-fi
-
-rm -rf "$HOME/.claude/skills/delegate-context" "$HOME/.agents/skills/delegate-context"
-rm -f "$HOME/.claude/agents/bulk-reader.md" "$HOME/.claude/agents/code-writer.md" \
-      "$HOME/.agents/agents/bulk-reader.md" "$HOME/.agents/agents/code-writer.md"
-
 if [ "$(uname)" != Darwin ]; then
   info "Installing the command line packages from the Brewfile..."
 
